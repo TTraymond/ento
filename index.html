@@ -1,0 +1,1665 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>L'Entonnoir Postflop - Arcade</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800;900&display=swap');
+        
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #0f172a; /* Slate 900 */
+            color: #f8fafc;
+            -webkit-tap-highlight-color: transparent;
+            overscroll-behavior-y: none;
+            /* AJOUT: Espace renforcé en bas augmenté (6rem au lieu de 4rem) pour lever les boutons au-dessus de la barre iPhone (+32px) */
+            padding-bottom: calc(6rem + env(safe-area-inset-bottom));
+            box-sizing: border-box;
+        }
+
+        .playing-card {
+            background-color: white;
+            border-radius: 0.5rem;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06), inset 0 0 0 1px #e2e8f0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-weight: 800;
+            font-size: 1.5rem;
+            width: 3.5rem;
+            height: 5rem;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .playing-card::after {
+            content: '';
+            position: absolute;
+            top: 2px; left: 2px; right: 2px; bottom: 2px;
+            border: 1px solid rgba(0,0,0,0.05);
+            border-radius: 0.4rem;
+            pointer-events: none;
+        }
+
+        .suit-spades, .suit-clubs { color: #0f172a; }
+        .suit-hearts, .suit-diams { color: #ef4444; }
+
+        input[type=range] {
+            -webkit-appearance: none;
+            width: 100%;
+            height: 8px;
+            background: #334155;
+            border-radius: 4px;
+            margin: 10px 0;
+            outline: none;
+            box-shadow: inset 0 1px 2px rgba(0,0,0,0.5);
+        }
+        
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 8px;
+            cursor: pointer;
+            background: transparent; 
+            border-radius: 4px;
+        }
+
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 28px;
+            width: 28px;
+            border-radius: 50%;
+            cursor: pointer;
+            margin-top: -10px;
+            box-shadow: 0 0 10px rgba(0,0,0,0.5), inset 0 2px 4px rgba(255,255,255,0.3);
+            border: 2px solid #fff;
+        }
+
+        /* Couleurs personnalisées des curseurs */
+        #slider-tp::-webkit-slider-thumb { background: #10b981; } /* Emerald */
+        #slider-medium::-webkit-slider-thumb { background: #0ea5e9; } /* Sky Blue */
+        #slider-draws::-webkit-slider-thumb { background: #f59e0b; } /* Amber */
+
+        /* Fix pour Mozilla Firefox */
+        input[type=range]::-moz-range-track { background: transparent; height: 8px; border-radius: 4px; }
+        input[type=range]::-moz-range-thumb {
+            height: 28px; width: 28px; border-radius: 50%; cursor: pointer; border: 2px solid #fff;
+            box-shadow: 0 0 10px rgba(0,0,0,0.5), inset 0 2px 4px rgba(255,255,255,0.3);
+        }
+        #slider-tp::-moz-range-thumb { background: #10b981; }
+        #slider-medium::-moz-range-thumb { background: #0ea5e9; }
+        #slider-draws::-moz-range-thumb { background: #f59e0b; }
+
+        .progress-container {
+            width: 100%;
+            background-color: #334155;
+            border-radius: 9999px;
+            height: 0.75rem;
+            overflow: hidden;
+            display: flex;
+            box-shadow: inset 0 1px 2px rgba(0,0,0,0.5);
+        }
+
+        .animate-fade-in { animation: fadeIn 0.4s ease-out forwards; }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .glass-panel {
+            background: rgba(30, 41, 59, 0.7);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.3);
+        }
+
+        #timer-bar { transition: width 1s linear, background-color 0.3s; }
+        
+        .modal {
+            background: rgba(15, 23, 42, 0.98);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+        }
+        
+        .badge-pulse { animation: badgePulse 2s infinite; }
+        @keyframes badgePulse {
+            0% { box-shadow: 0 0 0 0 rgba(59, 130, 246, 0.4); }
+            70% { box-shadow: 0 0 0 6px rgba(59, 130, 246, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(59, 130, 246, 0); }
+        }
+    </style>
+</head>
+<body class="min-h-screen">
+
+    <div id="start-screen" class="fixed inset-0 z-50 modal flex flex-col justify-center items-center p-6 text-center">
+        <div class="w-20 h-20 bg-blue-600 rounded-3xl flex items-center justify-center mb-6 shadow-lg shadow-blue-500/50 transform rotate-12">
+            <i class="fa-solid fa-filter text-4xl text-white transform -rotate-12"></i>
+        </div>
+        <h1 class="text-4xl font-black text-white mb-2 tracking-tight">L'Entonnoir</h1>
+        <h2 class="text-2xl font-bold text-blue-400 mb-6">Postflop</h2>
+        <p class="text-slate-300 mb-8 max-w-xs text-sm leading-relaxed">Entraînez vos réflexes d'estimation de ranges selon le protocole OCA.</p>
+        
+        <div class="w-full max-w-xs mb-8">
+            <p class="text-[10px] text-slate-400 uppercase tracking-widest font-black mb-3">Format d'entraînement</p>
+            <div class="grid grid-cols-2 gap-2">
+                <button onclick="selectFormat('All')" id="fmt-all" class="fmt-btn ring-2 ring-blue-500 bg-blue-600/20 text-blue-400 text-xs font-black py-2.5 rounded-xl transition-all border border-blue-500/50 shadow-[0_0_10px_rgba(59,130,246,0.3)]">Mixte</button>
+                <button onclick="selectFormat('MTT')" id="fmt-mtt" class="fmt-btn bg-slate-800 text-slate-400 text-xs font-black py-2.5 rounded-xl transition-all hover:bg-slate-700 border border-transparent">MTT</button>
+                <button onclick="selectFormat('Expresso')" id="fmt-exp" class="fmt-btn bg-slate-800 text-slate-400 text-xs font-black py-2.5 rounded-xl transition-all hover:bg-slate-700 border border-transparent">Expresso</button>
+                <button onclick="selectFormat('Cash')" id="fmt-cg" class="fmt-btn bg-slate-800 text-slate-400 text-xs font-black py-2.5 rounded-xl transition-all hover:bg-slate-700 border border-transparent">Cash Game</button>
+            </div>
+        </div>
+        
+        <button onclick="startGameFromIntro()" class="w-full max-w-xs bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-black py-4 rounded-2xl transition-all shadow-xl shadow-blue-900/50 text-lg uppercase tracking-wider flex items-center justify-center">
+            Démarrer <i class="fa-solid fa-bolt ml-2"></i>
+        </button>
+    </div>
+
+    <div id="game-over-modal" class="fixed inset-0 z-50 modal hidden flex-col justify-center items-center p-6 text-center">
+        <h2 class="text-4xl font-black text-white mb-2">Session Terminée</h2>
+        <p class="text-lg text-slate-400 mb-8 font-medium">10 situations analysées</p>
+        
+        <div class="bg-slate-800 p-6 rounded-3xl border border-slate-600 w-full max-w-sm mb-8 relative overflow-hidden">
+            <div class="absolute -top-10 -right-10 text-slate-700/30 opacity-50"><i class="fa-solid fa-trophy text-9xl"></i></div>
+            <p class="text-sm text-slate-400 mb-1 font-semibold uppercase tracking-wider relative z-10">Score Final</p>
+            <p class="text-6xl font-black text-white mb-6 relative z-10" id="final-score">0</p>
+            
+            <div class="flex justify-between items-center bg-slate-900/50 p-3 rounded-xl relative z-10">
+                <span class="text-sm text-slate-400 font-medium">Meilleur Score</span>
+                <span class="text-xl font-bold text-yellow-400" id="final-highscore">0</span>
+            </div>
+        </div>
+        
+        <button onclick="restartGame()" class="w-full max-w-sm bg-slate-700 hover:bg-slate-600 text-white font-bold py-4 rounded-2xl transition-colors shadow-lg text-lg flex items-center justify-center border border-slate-500">
+            Rejouer <i class="fa-solid fa-rotate-right ml-3"></i>
+        </button>
+    </div>
+
+    <div class="max-w-md mx-auto w-full h-full min-h-screen flex flex-col relative" id="app-container">
+        
+        <header class="p-4 border-b border-slate-700/50 glass-panel sticky top-0 z-10">
+            <div class="flex items-center justify-between mb-3">
+                <div class="flex items-center space-x-3">
+                    <div class="text-center bg-slate-800/80 px-4 py-1.5 rounded-xl border border-slate-600/50 relative">
+                        <p class="text-[9px] text-slate-400 uppercase tracking-widest font-bold">Score</p>
+                        <p class="text-xl font-black text-white leading-none mt-0.5" id="score-display">0</p>
+                        <!-- Badge Streak (Feu) -->
+                        <div id="streak-badge" class="absolute -top-2 -right-3 bg-gradient-to-br from-orange-500 to-red-600 text-white text-[10px] font-black px-1.5 py-0.5 rounded-md shadow-[0_0_10px_rgba(239,68,68,0.5)] border border-red-300/50 hidden transform rotate-6 z-20 transition-all">
+                            🔥 x<span id="streak-value">1</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="flex flex-col items-end">
+                    <div class="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-0.5">Main</div>
+                    <div class="text-sm font-black bg-blue-600/20 text-blue-400 px-2 py-0.5 rounded border border-blue-500/30" id="scenario-counter">1/10</div>
+                </div>
+            </div>
+
+            <div class="flex justify-center items-center space-x-2 mb-3" id="context-badges"></div>
+            
+            <div class="w-full bg-slate-800 h-2.5 rounded-full overflow-hidden border border-slate-700">
+                <div id="timer-bar" class="bg-emerald-400 h-full w-full"></div>
+            </div>
+            <div class="flex justify-between text-[10px] font-bold uppercase tracking-wider text-slate-500 mt-1.5 px-1">
+                <span>0s</span>
+                <span id="timer-text" class="text-emerald-400">20s</span>
+            </div>
+        </header>
+
+        <!-- pb-32 (+32px par rapport à pb-24) ajouté pour lever le contenu au dessus du Safe Area sur mobile -->
+        <main class="flex-1 p-4 pb-32 flex flex-col space-y-4" id="game-container">
+            
+            <section class="glass-panel p-4 rounded-2xl">
+                <div class="mb-4">
+                    <div class="flex justify-between items-end mb-2">
+                        <p class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Board</p>
+                        <p class="text-[11px] font-bold text-blue-400 uppercase tracking-wider">Hero</p>
+                    </div>
+                    <div class="flex justify-between items-center">
+                        <div class="flex space-x-1.5" id="board-cards"></div>
+                        <div class="w-px h-10 bg-slate-600 mx-2"></div>
+                        <div class="flex space-x-1.5" id="hero-cards"></div>
+                    </div>
+                </div>
+
+                <div class="bg-slate-900/80 p-3 rounded-xl border border-slate-700 flex items-center">
+                    <div class="w-8 h-8 rounded-full bg-red-500/20 text-red-400 flex items-center justify-center mr-3 border border-red-500/30">
+                        <i class="fa-solid fa-hand-holding-dollar text-sm"></i>
+                    </div>
+                    <div>
+                        <p class="text-[10px] uppercase font-bold tracking-wider text-slate-500 mb-0.5">Action Vilain</p>
+                        <p class="text-sm font-black text-white" id="opponent-action">...</p>
+                    </div>
+                </div>
+            </section>
+
+            <section class="glass-panel p-4 rounded-2xl">
+                <div class="flex items-center justify-between mb-5">
+                    <h2 class="text-xs uppercase tracking-widest font-black text-slate-300">Estimation Range</h2>
+                    <!-- Badge Air placé en face du titre -->
+                    <span id="air-badge" class="text-xs font-black px-3 py-1.5 rounded-lg bg-purple-500/20 text-purple-400 border border-purple-500/50 transition-colors shadow-[0_0_10px_rgba(168,85,247,0.2)]">
+                        Air : 100%
+                    </span>
+                </div>
+
+                <div class="space-y-4">
+                    <!-- 1. Top Paire + -->
+                    <div class="relative">
+                        <div class="flex justify-between mb-1.5">
+                            <label class="text-[11px] uppercase font-black tracking-wider text-emerald-400">Top Paire +</label>
+                            <span class="text-sm font-black" id="val-tp">0%</span>
+                        </div>
+                        <input type="range" id="slider-tp" min="0" max="100" value="0">
+                    </div>
+                    
+                    <!-- 2. Medium (Ajouté au milieu) -->
+                    <div class="relative">
+                        <div class="flex justify-between mb-1.5">
+                            <label class="text-[11px] uppercase font-black tracking-wider text-sky-400">Medium</label>
+                            <span class="text-sm font-black" id="val-medium">0%</span>
+                        </div>
+                        <input type="range" id="slider-medium" min="0" max="100" value="0">
+                    </div>
+
+                    <!-- 3. Tirages (Dernier curseur) -->
+                    <div class="relative">
+                        <div class="flex justify-between mb-1.5">
+                            <label class="text-[11px] uppercase font-black tracking-wider text-amber-400">Tirages</label>
+                            <span class="text-sm font-black" id="val-draws">0%</span>
+                        </div>
+                        <input type="range" id="slider-draws" min="0" max="100" value="0">
+                    </div>
+                </div>
+            </section>
+
+            <!-- Cette section remontera grâce au padding de l'élément main -->
+            <section id="action-section">
+                <div class="grid grid-cols-3 gap-3">
+                    <button onclick="submitAction('Fold')" id="btn-fold" class="action-btn bg-slate-800 hover:bg-slate-700 text-slate-300 font-black py-3.5 rounded-xl border-b-4 border-slate-900 active:border-b-0 active:translate-y-1 transition-all">FOLD</button>
+                    <button onclick="submitAction('Call')" id="btn-call" class="action-btn bg-blue-600 hover:bg-blue-500 text-white font-black py-3.5 rounded-xl border-b-4 border-blue-800 active:border-b-0 active:translate-y-1 transition-all">CALL</button>
+                    <button onclick="submitAction('Raise')" id="btn-raise" class="action-btn bg-red-600 hover:bg-red-500 text-white font-black py-3.5 rounded-xl border-b-4 border-red-800 active:border-b-0 active:translate-y-1 transition-all">RAISE</button>
+                </div>
+            </section>
+
+            <!-- Feedback / Results -->
+            <section id="feedback-section" class="hidden glass-panel p-5 rounded-2xl border-l-4 border-blue-500 mb-4 shadow-xl">
+                
+                <div class="flex justify-between items-center mb-5 pb-3 border-b border-slate-700/50">
+                    <h2 class="text-xl font-black text-white">Résultat</h2>
+                    <span id="points-earned" class="font-black text-xl"></span>
+                </div>
+                
+                <div class="mb-6 space-y-4">
+                    <div>
+                        <div class="flex justify-between text-[11px] font-bold uppercase tracking-wider mb-1.5">
+                            <span class="text-emerald-400">TP+ (<span id="true-tp"></span>%)</span>
+                            <span class="text-slate-400" id="feedback-tp-status"></span>
+                        </div>
+                        <div class="progress-container h-2"><div id="bar-true-tp" class="bg-emerald-500 h-full transition-all duration-1000"></div></div>
+                    </div>
+
+                    <div>
+                        <div class="flex justify-between text-[11px] font-bold uppercase tracking-wider mb-1.5">
+                            <span class="text-sky-400">Medium (<span id="true-medium"></span>%)</span>
+                            <span class="text-slate-400" id="feedback-medium-status"></span>
+                        </div>
+                        <div class="progress-container h-2"><div id="bar-true-medium" class="bg-sky-500 h-full transition-all duration-1000"></div></div>
+                    </div>
+
+                    <div>
+                        <div class="flex justify-between text-[11px] font-bold uppercase tracking-wider mb-1.5">
+                            <span class="text-amber-400">Tirages (<span id="true-draws"></span>%)</span>
+                            <span class="text-slate-400" id="feedback-draws-status"></span>
+                        </div>
+                        <div class="progress-container h-2"><div id="bar-true-draws" class="bg-amber-500 h-full transition-all duration-1000"></div></div>
+                    </div>
+
+                    <div>
+                        <div class="flex justify-between text-[11px] font-bold uppercase tracking-wider mb-1.5">
+                            <span class="text-purple-400">Air (<span id="true-air"></span>%)</span>
+                            <span class="text-slate-400" id="feedback-air-status"></span>
+                        </div>
+                        <div class="progress-container h-2"><div id="bar-true-air" class="bg-purple-500 h-full transition-all duration-1000"></div></div>
+                    </div>
+                </div>
+
+                <div class="bg-slate-900/80 p-4 rounded-xl border border-slate-700 mb-5 relative overflow-hidden">
+                    <div class="absolute right-0 top-0 opacity-10 text-6xl transform translate-x-4 -translate-y-2"><i class="fa-solid fa-microscope"></i></div>
+                    <p class="text-[10px] uppercase font-bold tracking-widest text-slate-500 mb-2 relative z-10">Analyse GTO</p>
+                    <p class="text-lg font-black mb-2 relative z-10" id="optimal-action-text"></p>
+                    <p class="text-sm text-slate-300 font-medium leading-relaxed relative z-10" id="feedback-comment"></p>
+                </div>
+
+                <button onclick="nextScenario()" class="w-full bg-slate-200 hover:bg-white text-slate-900 font-black py-4 rounded-xl transition-all shadow-lg text-lg flex justify-center items-center">
+                    Main Suivante <i class="fa-solid fa-arrow-right ml-2"></i>
+                </button>
+            </section>
+
+        </main>
+    </div>
+
+    <script>
+        let audioCtx;
+        
+        function initAudio() {
+            if (!audioCtx) {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            }
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+        }
+        
+        function playSound(type) {
+            if (!audioCtx || audioCtx.state !== 'running') return;
+            
+            const osc = audioCtx.createOscillator();
+            const gainNode = audioCtx.createGain();
+            
+            osc.connect(gainNode);
+            gainNode.connect(audioCtx.destination);
+            
+            if (type === 'success') {
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(523.25, audioCtx.currentTime); 
+                osc.frequency.setValueAtTime(659.25, audioCtx.currentTime + 0.1); 
+                gainNode.gain.setValueAtTime(0.3, audioCtx.currentTime);
+                gainNode.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.3);
+                osc.start(audioCtx.currentTime);
+                osc.stop(audioCtx.currentTime + 0.3);
+            } else if (type === 'error') {
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(150, audioCtx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(100, audioCtx.currentTime + 0.3);
+                gainNode.gain.setValueAtTime(0.3, audioCtx.currentTime);
+                gainNode.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.3);
+                osc.start(audioCtx.currentTime);
+                osc.stop(audioCtx.currentTime + 0.3);
+            } else if (type === 'timeout') {
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(300, audioCtx.currentTime);
+                osc.frequency.linearRampToValueAtTime(100, audioCtx.currentTime + 0.5);
+                gainNode.gain.setValueAtTime(0.3, audioCtx.currentTime);
+                gainNode.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.5);
+                osc.start(audioCtx.currentTime);
+                osc.stop(audioCtx.currentTime + 0.5);
+            }
+        }
+
+        const scenariosData = [
+                                  {
+                format: "MTT",
+                depth: 50,
+                pos: "BTN (v) vs BB (h)",
+                board: ['6♠', '3♣', '2♥'],
+                hero: ['6♥', '5♥'],
+                opponentInfo: "BTN open 51% range preflop et cbet 3/4 pot  flop",
+                trueRange: { tp: 28, medium: 5, draws: 2, air: 65 },
+                optimalAction: "Raise",
+                feedback: "Sur ce flop bas et déconnecté, relancer avec votre top paire est la décision optimale face à la mise importante de votre adversaire. La composition de son éventail indique qu il attaque avec une range extrêmement déséquilibrée contenant une majorité écrasante de mains sans aucune valeur. En relançant, vous punissez directement son sizing inadapté qui tente de représenter énormément de force à tort. Cette ligne agressive permet de protéger efficacement votre main vulnérable tout en exploitant ses tendances d ouverture et de mise beaucoup trop larges."
+            },
+            {
+                format: "MTT",
+                depth: 50,
+                pos: "BTN (v) vs BB (h)",
+                board: ['6♠', '3♣', '2♥'],
+                hero: ['K♥', 'T♦'],
+                opponentInfo: "BTN open 51% range preflop et cbet 3/4 pot flop",
+                trueRange: { tp: 30, medium: 5, draws: 3, air: 62 },
+                optimalAction: "Fold",
+                feedback: "Sur ce flop bas et déconnecté, votre hauteur Roi sans aucun tirage ne possède pas l équité suffisante pour continuer dans le coup. Face à un cbet de trois quarts de pot, votre adversaire polarise fortement sa range et vous demande un prix beaucoup trop cher pour espérer voir la turn. Même si son éventail contient une grande proportion de mains faibles, s engager avec votre main vous mettrait dans une situation injouable par la suite. Se coucher est donc la seule décision optimale pour préserver votre tapis de 50 blindes en évitant les risques inutiles."
+            },
+           {
+                format: "MTT",
+                depth: 50,
+                pos: "BTN (v) vs BB (h)",
+                board: ['5♣', '5♥', '4♦'],
+                hero: ['7♥', '6♥'],
+                opponentInfo: "BTN open 51% range et cbet  mi-pot au flop",
+                trueRange: { tp: 20, medium: 7, draws: 4, air: 69 },
+                optimalAction: "Raise",
+                feedback: "Sur ce flop bas et pairé, votre tirage quinte par les deux bouts avec tirage couleur backdoor possède une excellente équité. Face à la mise mi-pot de votre adversaire dont l éventail est rempli de mains sans valeur, relancer est la décision optimale pour maximiser votre fold equity. Cette ligne agressive met une forte pression sur sa range déséquilibrée et le force à abandonner ses nombreuses cartes supérieures. De plus, vous commencez à faire grossir le pot immédiatement en prévision des fois où vous complétez votre main."
+            },
+            {
+                format: "MTT",
+                depth: 50,
+                pos: "BTN (v) vs BB (h)",
+                board: ['5♣', '5♥', '4♦'],
+                hero: ['Q♣', 'T♥'],
+                opponentInfo: "BTN open 51% range et cbet  mi-pot au flop",
+                trueRange: { tp: 21, medium: 8, draws: 4, air: 67 },
+                optimalAction: "Fold",
+                feedback: "Sur ce tableau pairé $5\clubsuit 5\heartsuit 4\diamondsuit$, votre main composée d'une hauteur Dame sans aucun tirage ne possède pas l'équité nécessaire pour poursuivre le coup. Face à une mise de continuation de mi-pot, votre main n'est qu'un bluff-catcher fragile, trop faible pour engager vos jetons contre une range qui contient encore des mains bien plus solides. Bien que l'éventail de votre adversaire contienne une large proportion d'air, votre main reste dominée par sa range de continuation et ne peut espérer réaliser son équité efficacement. Le fold est donc la décision optimale pour préserver votre tapis de $50$ blindes sans engager de ressources dans un spot à faible retour sur investissement."
+            },
+            {
+                format: "MTT",
+                depth: 50,
+                pos: "BTN (v) vs BB (h)",
+                board: ['5♣', '5♥', '4♦'],
+                hero: ['A♣', '6♣'],
+                opponentInfo: "BTN open 51% range cbet  mi-pot au flop",
+                trueRange: { tp: 21, medium: 7, draws: 4, air: 68 },
+                optimalAction: "Call",
+                feedback: "Sur ce tableau pairé bas et sec, votre main possède suffisamment d'équité et de valeur d'abattage pour payer cette mise de continuation. Abandonner avec As hauteur serait une erreur face à un adversaire qui effectue un cbet avec une large portion de son range composée en majorité de mains sans valeur. Payer vous permet de réaliser votre équité sur des cartes turn favorables et de conserver la possibilité de prendre le coup plus tard si l'agresseur ralentit. Cette défense est conforme aux principes théoriques pour éviter de trop abandonner vos blindes face à une agression fréquente du bouton."
+            },
+            {
+                format: "MTT",
+                depth: 50,
+                pos: "BTN (v) vs BB (h)",
+                board: ['A♠', 'Q♣', 'J♦'],
+                hero: ['T♠', '8♣'],
+                opponentInfo: "BTN open 51% range et cbet flop 3/4 pot",
+                trueRange: { tp: 35, medium: 13, draws: 20, air: 32 },
+                optimalAction: "Call",
+                feedback: "Sur ce flop extrêmement connecté, votre tirage quinte ventrale possède suffisamment d'équité pour justifier un call face à cette mise importante. Bien que le sizing de trois quarts de pot soit agressif, il intègre une part significative de mains sans valeur et de tirages que vous dominez ou contre lesquels vous réalisez une bonne équité. Payer vous permet de rester dans le coup avec un potentiel d'amélioration important, tout en exploitant les cartes turn qui pourraient ralentir l'agressivité de votre adversaire. C'est une défense standard pour ne pas abandonner trop rapidement face à ce type de texture très Broadway."
+            },
+            {
+                format: "MTT",
+                depth: 50,
+                pos: "BTN (v) vs BB (h)",
+                board: ['A♠', 'Q♣', 'J♦'],
+                hero: ['K♠', '8♠'],
+                opponentInfo: "BTN open 51% range et cbet flop 3/4 pot",
+                trueRange: { tp: 35, medium: 13, draws: 21, air: 31 },
+                optimalAction: "Fold",
+                feedback: "Sur ce flop très connecté, votre main manque de profondeur pour poursuivre face à une mise de continuation conséquente de trois quarts du pot. Bien que vous possédiez un tirage ventrale, la force globale du range adverse sur ce tableau Broadway rend votre équité insuffisante pour justifier un call. Les risques de domination sont trop élevés et votre main ne possède pas assez de jouabilité pour rentabiliser un investissement important. Le fold est donc l'option la plus prudente pour préserver votre tapis de 50 blindes."
+            },
+            {
+                format: "MTT",
+                depth: 50,
+                pos: "BTN (v) vs BB (h)",
+                board: ['A♠', 'Q♣', 'J♦'],
+                hero: ['A♦', 'T♦'],
+                opponentInfo: "BTN open 51% range et cbet flop 3/4 pot",
+                trueRange: { tp: 28, medium: 15, draws: 19, air: 38 },
+                optimalAction: "Raise",
+                feedback: "Sur ce flop hautement coordonné, relancer avec votre top paire et tirage quinte ventrale est le coup optimal face à un cbet de trois quarts de pot. Votre main possède une excellente équité brute et bloque une partie importante de la range de continuation adverse (As-Roi, As-Dame, As-Valet), tout en possédant un potentiel de progression majeur sur une brique ou une carte qui complète votre quinte. Cette relance met immédiatement une pression maximale sur l'éventail du bouton, qui est souvent constitué de nombreuses mains sans valeur ou de mains moyennes qu'il devra abandonner face à ce sizing aggressif, tout en extrayant une valeur immédiate de ses As plus faibles ou de ses mains de force intermédiaire qu'il sera contraint de défendre."
+            },
+            {
+                format: "MTT",
+                depth: 50,
+                pos: "BTN (v) vs BB (h)",
+                board: ['A♥', '9♣', '7♠'],
+                hero: ['7♥', '6♥'],
+                opponentInfo: "BTN open 51% range et cbet flop mi-pot",
+                trueRange: { tp: 31, medium: 18, draws: 5, air: 46 },
+                optimalAction: "Call",
+                feedback: "Sur ce flop As-hauteur, votre paire de 7 possède suffisamment de valeur à l'abattage pour payer cette mise de continuation. Bien que l'As favorise largement l'éventail de l'ouvreur au bouton, sa mise mi-pot inclut une fréquence élevée de mains sans valeur contre lesquelles votre main reste compétitive. Abandonner ici reviendrait à trop défendre contre son agression, ce qui est une erreur fréquente. Payer permet de contrôler la taille du pot et de continuer à réaliser votre équité sur des cartes turn qui ne renforcent pas trop sa range."
+            },
+            {
+                format: "MTT",
+                depth: 50,
+                pos: "BTN (v) vs BB (h)",
+                board: ['A♥', '9♣', '7♠'],
+                hero: ['6♠', '6♦'],
+                opponentInfo: "BTN open 51% range et cbet flop mi-pot",
+                trueRange: { tp: 32, medium: 19, draws: 5, air: 44 },
+                optimalAction: "Fold",
+                feedback: "Sur ce flop As-hauteur, votre paire de 6 se retrouve dans une situation très marginale face à une mise de continuation. Bien que votre main possède une certaine valeur d'abattage contre les bluffs, la présence d'un As au tableau renforce considérablement l'éventail de votre adversaire et domine largement votre paire. Payer ici vous conduirait trop souvent à devoir abandonner sur des streets ultérieures face à une agression persistante, rendant le call non rentable sur le long terme. Le fold est donc l'option la plus disciplinée pour conserver votre tapis de 50 blindes et chercher des opportunités plus favorables."
+            },
+            {
+                format: "MTT",
+                depth: 50,
+                pos: "BTN (v) vs BB (h)",
+                board: ['A♥', '9♣', '7♠'],
+                hero: ['9♥', '7♦'],
+                opponentInfo: "BTN open 51% range et cbet flop mi-pot",
+                trueRange: { tp: 30, medium: 15, draws: 5, air: 50 },
+                optimalAction: "Raise",
+                feedback: "Avec une double paire sur ce tableau, votre main est extrêmement forte face à la range d'ouverture large du bouton. Le check-raise est ici l'action optimale pour valoriser votre main contre ses As moins bien accompagnés et ses paires moyennes qui paieront souvent. Cette ligne agressive permet également de protéger votre équité en rendant le pot coûteux pour ses nombreuses mains sans valeur. En punissant ainsi son cbet mi-pot, vous transformez son agression fréquente en une source de profit direct."
+            },
+            {
+                format: "MTT",
+                depth: 50,
+                pos: "BTN (v) vs BB (h)",
+                board: ['J♥', 'J♣', '6♦'],
+                hero: ['A♣', '8♥'],
+                opponentInfo: "BTN open 51% range et cbet flop 1/3 pot",
+                trueRange: { tp: 13, medium: 13, draws: 0, air: 74 },
+                optimalAction: "Call",
+                feedback: "Sur ce tableau pairé, le bouton effectue une mise de continuation à faible fréquence sur une range composée majoritairement de mains sans valeur. Votre main possède une valeur d'abattage correcte et un bloqueur utile sur les Valets, ce qui en fait un candidat idéal pour le call. Payer vous permet de ne pas abandonner trop facilement face à une agression fréquente sur une texture qui n'avantage pas aussi nettement l'ouvreur qu'il pourrait le penser. Cette défense reste conforme aux principes théoriques pour contrer les mises de continuation polarisées et maintenir un éventail équilibré."
+            },
+            {
+                format: "MTT",
+                depth: 50,
+                pos: "BTN (v) vs BB (h)",
+                board: ['J♥', 'J♣', '6♦'],
+                hero: ['7♥', '6♥'],
+                opponentInfo: "BTN open 51% range et cbet flop 1/3 pot",
+                trueRange: { tp: 13, medium: 17, draws: 0, air: 70 },
+                optimalAction: "Raise",
+                feedback: "Sur ce flop pairé, relancer avec votre paire de 6 est une excellente stratégie pour exploiter la très large fréquence de bluff de votre adversaire. La composition de son éventail, dominée à 70 % par des mains sans valeur, fait de votre main un candidat idéal pour transformer le coup en opportunité de gain immédiat. Votre relance punit directement son sizing réduit qui tente de voler le pot avec une fréquence trop élevée sans protection réelle. Cette action agressive vous permet de prendre l'initiative et de maximiser votre équité face à un range qui contient une proportion écrasante de cartes qu'il devra abandonner."
+            },
+            {
+                format: "MTT",
+                depth: 50,
+                pos: "BTN (v) vs BB (h)",
+                board: ['J♥', 'J♣', '6♦'],
+                hero: ['A♦', '5♥'],
+                opponentInfo: "BTN open 51% range et cbet flop 1/3 pot",
+                trueRange: { tp: 13, medium: 16, draws: 0, air: 71 },
+                optimalAction: "Fold",
+                feedback: "Sur ce tableau pairé, votre main n'a aucune valeur d'abattage et n'offre aucune perspective d'amélioration sérieuse. Face à une mise de continuation, bien que le sizing soit petit, vous ne battez aucun éventail de value adverse et vous êtes trop loin pour espérer bluffer efficacement. Votre As hauteur, bien que techniquement meilleur que la majorité de l'air adverse, se retrouve dans une situation où payer ne mène qu'à des décisions difficiles sur les streets suivantes sans réelle équité. Le fold est ici la décision la plus saine pour conserver votre tapis intact."
+            },
+            {
+                format: "MTT",
+                depth: 50,
+                pos: "BTN (v) vs BB (h)",
+                board: ['K♥', '8♣', '5♦'],
+                hero: ['3♣', '3♥'],
+                opponentInfo: "BTN open 51% range et cbet flop mi-pot",
+                trueRange: { tp: 25, medium: 22, draws: 1, air: 52 },
+                optimalAction: "Call",
+                feedback: "Sur ce flop hauteur Roi, payer avec votre paire de 3 est la décision optimale pour défendre votre blinde. La mise mi-pot de votre adversaire est fréquente, et votre main possède une valeur d'abattage suffisante pour contester son large éventail d'ouverture, qui contient une majorité de mains sans valeur ou de hauteurs inférieures. Abandonner ici serait une erreur en abandonnant trop de votre équité face à un cbet standard. Le call vous permet de contrôler la taille du pot et de réévaluer sereinement sur les streets suivantes, tout en conservant une main qui peut encore s'améliorer sur certains runs."
+            },
+            {
+                format: "MTT",
+                depth: 50,
+                pos: "BTN (v) vs BB (h)",
+                board: ['K♥', '8♣', '5♦'],
+                hero: ['A♦', '9♣'],
+                opponentInfo: "BTN open 51% range et cbet flop mi-pot",
+                trueRange: { tp: 26, medium: 23, draws: 1, air: 50 },
+                optimalAction: "Fold",
+                feedback: "Sur ce flop hauteur Roi, votre As hauteur ne dispose pas de l'équité nécessaire pour poursuivre contre une mise de continuation de mi-pot. Bien que vous possédiez un As en main, il ne suffit pas à battre la range de continuation de l'adversaire, laquelle contient une proportion significative de Roi ou de paires supérieures à votre main, ainsi que des mains qui vous dominent techniquement. Payer ici vous placerait dans une situation inconfortable pour les streets suivantes, sans perspective claire d'amélioration ni assez de valeur d'abattage, faisant du fold la décision la plus disciplinée pour conserver votre tapis de 50 blindes."
+            },
+            {
+                format: "MTT",
+                depth: 50,
+                pos: "BTN (v) vs BB (h)",
+                board: ['K♥', '8♣', '5♦'],
+                hero: ['5♥', '5♣'],
+                opponentInfo: "BTN open 51% range et cbet flop mi-pot",
+                trueRange: { tp: 24, medium: 19, draws: 1, air: 56 },
+                optimalAction: "Raise",
+                feedback: "Sur ce tableau très sec, votre brelan de 5 est une main extrêmement puissante qui demande une action agressive. Relancer permet de construire rapidement le pot contre l'éventail large du bouton qui ne lâchera pas facilement ses As ou ses Rois. En jouant ainsi, vous extrayez une valeur immédiate de ses mains fortes tout en protégeant votre équité. Cette ligne est optimale pour rentabiliser au mieux votre main dominante sur cette texture de flop."
+            },
+            {
+                format: "MTT",
+                depth: 50,
+                pos: "BTN (v) vs BB (h)",
+                board: ['Q♥', 'J♥', '9♥'],
+                hero: ['K♣', 'T♥'],
+                opponentInfo: "BTN open 51% range et cbet flop mi-pot",
+                trueRange: { tp: 22, medium: 12, draws: 36, air: 30 },
+                optimalAction: "Call",
+                feedback: "Sur ce tableau très dynamique et coordonné, votre main possède un potentiel d'équité massif avec une quinte floppée et un tirage couleur supérieur. Face à une mise de continuation de mi-pot, suivre est la décision optimale pour maintenir l'agresseur dans le coup, car il possède ici une proportion très élevée de tirages (36 %) et de mains moyennes (12 %) dans sa range. Relancer immédiatement pourrait provoquer le fold de ses mains dominées et de ses nombreux bluffs qui continuent à miser, alors qu'en payant, vous gardez tous ses \"airballs\" et ses tirages inférieurs dans le pot, tout en vous donnant une chance de rentabiliser au maximum votre main sur les streets suivantes."
+            },
+            {
+                format: "MTT",
+                depth: 50,
+                pos: "BTN (v) vs BB (h)",
+                board: ['Q♥', 'J♥', '9♥'],
+                hero: ['J♠', '6♠'],
+                opponentInfo: "BTN open 51% range et cbet flop mi-pot",
+                trueRange: { tp: 22, medium: 11, draws: 37, air: 30 },
+                optimalAction: "Fold",
+                feedback: "Sur ce tableau extrêmement dynamique et hautement coordonné ($Q\heartsuit J\heartsuit 9\heartsuit$), votre paire de Valets avec un faible kicker est dans une situation très précaire. Face à un cbet mi-pot sur une texture qui avantage considérablement la range d'ouverture du bouton (qui contient plus de mains fortes, de tirages et de Broadway que la vôtre), votre main perd énormément d'équité.Bien que vous ayez une paire, elle est vulnérable à quasiment toute la range de continuation de l'adversaire, qui intègre ici une proportion massive de tirages et de mains avec une équité résiduelle supérieure à la vôtre. Payer ici vous conduirait à affronter une pression constante sur les streets suivantes, sans aucune protection contre les nombreuses cartes qui pourraient améliorer sa range de bluff ou le donner une main dominante. Le fold est donc la décision optimale pour éviter de vous engager dans un pot où vous êtes trop souvent dominé."
+            },
+            {
+                format: "MTT",
+                depth: 50,
+                pos: "BTN (v) vs BB (h)",
+                board: ['8♣', '4♣', '2♦'],
+                hero: ['K♠', '8♠'],
+                opponentInfo: "BTN open 51% range et cbet flop 3/4 pot",
+                trueRange: { tp: 26, medium: 9, draws: 11, air: 54 },
+                optimalAction: "Raise",
+                feedback: "Sur ce flop sec et bas, votre paire de 8 avec un roi en kicker constitue une main robuste face à la large range d'ouverture du bouton. Le cbet de trois quarts de pot de votre adversaire indique souvent une stratégie polarisée, comprenant soit une main forte, soit de l'air complet. Relancer est ici la décision optimale pour extraire de la valeur de ses mains moyennes et de ses nombreux tirages, tout en protégeant votre main contre des cartes supérieures qui pourraient réduire votre équité. Cette approche agressive met immédiatement votre adversaire sous pression et capitalise sur sa tendance à miser trop fréquemment ce type de texture."
+            },
+            {
+                format: "MTT",
+                depth: 50,
+                pos: "BTN (v) vs BB (h)",
+                board: ['8♣', '4♣', '2♦'],
+                hero: ['Q♠', '8♠'],
+                opponentInfo: "BTN open 51% range et cbet flop 3/4 pot",
+                trueRange: { tp: 26, medium: 9, draws: 11, air: 54 },
+                optimalAction: "Call",
+                feedback: "Sur ce flop plutôt sec, votre paire de 8 avec une hauteur Dame est une main qui mérite d'être défendue pour contester l'agression fréquente de votre adversaire. Le cbet important de trois quarts de pot de sa part polarise sa range, mais vous possédez une équité suffisante pour payer, surtout avec la position de votre côté pour les streets suivantes. Payer vous permet de garder en jeu ses mains en air total et ses tirages que vous dominez, tout en contrôlant la taille du pot avec une main qui reste une bluff-catcher décente face à un range d'ouverture aussi large."
+            },
+            {
+                format: "MTT",
+                depth: 50,
+                pos: "BTN (v) vs BB (h)",
+                board: ['8♣', '4♣', '2♦'],
+                hero: ['A♥', '9♠'],
+                opponentInfo: "BTN open 51% range et cbet flop 3/4 pot",
+                trueRange: { tp: 32, medium: 7, draws: 11, air: 50 },
+                optimalAction: "Fold",
+                feedback: "Sur ce flop bas et sec, votre main n'a pas assez d'équité pour justifier un paiement face à un cbet représentant trois quarts du pot. Bien que vous possédiez un As hauteur, vous êtes dominé par la large range de l'ouvreur au bouton qui contient énormément de paires et de mains connectées. Payer vous mettrait dans une situation inconfortable sans aucune protection, vous forçant souvent à abandonner sur la turn ou la river. Le fold est donc la décision optimale pour préserver votre tapis de 50 blindes et conserver votre énergie pour des spots plus favorables."
+            },
+            {
+                format: "MTT",
+                depth: 50,
+                pos: "CO(h) vs BTN(v) ",
+                board: ['A♠', '9♠', '2♠'],
+                hero: ['J♣', '9♣'],
+                opponentInfo: "Hero open au CO (34% ) preflop, Vilain en BB call (15%). Hero check flop et Vilain mise  mi-pot.",
+                trueRange: { tp: 27, medium: 23, draws: 26, air: 24 },
+                optimalAction: "Fold",
+                feedback: "Ce flop monochrome pique-hauteur est extrêmement dangereux pour votre paire de 9 sans aucun pic en main. Contre une mise mi-pot, votre main ne possède pas suffisamment de valeur d'abattage pour affronter une range qui contient une proportion significative de piques ou d'As. Payer vous placerait dans une situation délicate sur la plupart des turns, sans garantie d'améliorer votre main ou de gagner le coup. Le fold est donc la décision la plus saine pour préserver votre tapis de 50 blindes et éviter de vous empaler contre des mains meilleures."
+            },
+            {
+                format: "MTT",
+                depth: 50,
+                pos: "CO(h) vs BTN(v) ",
+                board: ['A♠', '9♠', '2♠'],
+                hero: ['K♥', '9♥'],
+                opponentInfo: "Hero open au CO (34% ) preflop, Vilain en BB call (15%). Hero check flop et Vilain mise  mi-pot.",
+                trueRange: { tp: 29, medium: 23, draws: 26, air: 22 },
+                optimalAction: "Call",
+                feedback: "Sur ce tableau monochrome As-hauteur, votre paire de 9 avec un Roi est une main suffisante pour payer cette mise de mi-pot. Bien que la texture avantage théoriquement la défense, l'éventail adverse contient suffisamment de mains faibles et de tirages que vous dominez pour justifier un call. Payer vous permet de garder en jeu ses bluffs tout en contrôlant la taille du pot, évitant ainsi d'abandonner trop facilement votre équité. C'est une défense standard pour maintenir votre taux de continuation face à une agression fréquente."
+            },
+            {
+                format: "MTT",
+                depth: 50,
+                pos: "CO(h) vs BTN(v) ",
+                board: ['K♣', 'K♥', '5♥'],
+                hero: ['J♠', 'T♠'],
+                opponentInfo: "Hero open au CO (34% ) preflop, Vilain en BB call (15%). Hero check flop et Vilain mise  1/3 pot.",
+                trueRange: { tp: 16, medium: 30, draws: 12, air: 42 },
+                optimalAction: "Raise",
+                feedback: "Sur ce tableau pairé Roi, relancer avec J♠ T♠ est une stratégie agressive qui tire profit du faible sizing de votre adversaire pour transformer votre main en bluff. Cette ligne exploite la faiblesse apparente de sa mise au tiers pot en appliquant une forte pression sur sa range large de défense en Big Blind. En levant les enjeux, vous forcez les mains marginales de votre adversaire à abandonner leur équité immédiate tout en protégeant votre propre range. C'est un mouvement audacieux qui transforme une main sans valeur d'abattage en une arme efficace pour prendre le pot."
+            },
+            {
+                format: "MTT",
+                depth: 50,
+                pos: "CO(h) vs BTN(v) ",
+                board: ['K♣', 'K♥', '5♥'],
+                hero: ['A♠', '9♠'],
+                opponentInfo: "Hero open au CO (34% ) preflop, Vilain en BB call (15%). Hero check flop et Vilain mise  1/3 pot.",
+                trueRange: { tp: 18, medium: 29, draws: 12, air: 41 },
+                optimalAction: "Fold",
+                feedback: "Sur ce tableau pairé Roi-Roi, votre main avec un As n'a aucune valeur d'abattage réelle face à une mise adverse. En tant qu'agresseur initial, checker ce flop est une ligne possible, mais face à cette mise, votre main est trop vulnérable et dominée par une grande partie de l'éventail de votre adversaire. Continuer ici ne vous permet pas de réaliser votre équité efficacement et vous expose à une agression future difficile à gérer. Le coucher est donc la décision la plus appropriée pour préserver vos jetons."
+            },
+            {
+                format: "MTT",
+                depth: 50,
+                pos: "CO(h) vs BTN(v) ",
+                board: ['K♣', 'K♥', '5♥'],
+                hero: ['2♥', '2♣'],
+                opponentInfo: "Hero open au CO (34% ) preflop, Vilain en BB call (15%). Hero check flop et Vilain mise  1/3 pot.",
+                trueRange: { tp: 18, medium: 26, draws: 11, air: 45 },
+                optimalAction: "Call",
+                feedback: "Sur ce tableau pairé Roi-Roi-5, votre paire de 2 constitue un bluff-catcher tout à fait correct face à une mise d'un tiers du pot. L'éventail de votre adversaire comporte une proportion élevée de mains sans valeur, ce qui rend le fold trop conservateur dans cette situation. Payer vous permet de garder en jeu ses bluffs tout en contrôlant la taille du pot avec une main qui possède une valeur d'abattage décente. C'est une défense standard pour contrecarrer les sizings réduits sur des textures qui favorisent largement votre éventail de départ."
+            },
+            {
+                format: "MTT",
+                depth: 50,
+                pos: "CO(h) vs BTN(v) ",
+                board: ['6♠', '3♣', '2♥'],
+                hero: ['A♠', 'K♠'],
+                opponentInfo: "Hero open au CO (34% ) preflop, Vilain en BB call (15%). Hero check flop et Vilain mise  mi-pot",
+                trueRange: { tp: 29, medium: 3, draws: 8, air: 60 },
+                optimalAction: "Raise",
+                feedback: "Relancer avec A♠ K♠ sur ce board 6♠ 3♣ 2♥ est une stratégie optimale pour exploiter la forte fréquence d'air de 60% dans l'éventail de votre adversaire. Cette action agressive maximise votre fold equity en punissant son sizing de mi-pot, souvent utilisé pour tenter de voler le pot sur une texture qui vous avantage théoriquement. En faisant cela, vous transformez une main à fort potentiel de tirage en un bluff puissant, tout en protégeant votre équité face à ses nombreuses mains marginales. C'est une ligne audacieuse qui transforme un spot de défense complexe en une opportunité de gain immédiat."
+            },
+            {
+                format: "MTT",
+                depth: 50,
+                pos: "CO(h) vs BTN(v)",
+                board: ['6♠', '3♣', '2♥'],
+                hero: ['A♣', 'A♠'],
+                opponentInfo: "Hero open au CO (34% ) preflop, Vilain en BB call (15%). Hero check flop et Vilain mise  mi-pot",
+                trueRange: { tp: 28, medium: 2, draws: 8, air: 62 },
+                optimalAction: "Call",
+                feedback: "Sur ce board bas et déconnecté, votre paire d'As est une main extrêmement robuste qui domine une grande partie de l'éventail adverse, notamment son air total de 62%. Payer ici est la décision optimale, car elle permet de garder en jeu tous les bluffs du vilain tout en évitant de faire coucher ses mains les plus faibles face à une relance. Cette ligne vous permet de contrôler la taille du pot et de rester en tête sur une majorité de turns, tout en gardant une protection suffisante pour les streets futures. C'est la ligne la plus équilibrée pour valoriser votre main face à une agression fréquente sur une texture de flop inoffensive."
+            },
+            {
+                format: "MTT",
+                depth: 50,
+                pos: "CO(h) vs BTN(v)",
+                board: ['6♠', '3♣', '2♥'],
+                hero: ['A♦', '9♣'],
+                opponentInfo: "Hero open au CO (34% ) preflop, Vilain en BB call (15%). Hero check flop et Vilain mise  mi-pot",
+                trueRange: { tp: 27, medium: 2, draws: 8, air: 63 },
+                optimalAction: "Fold",
+                feedback: "Sur ce board bas et déconnecté, votre As-hauteur est largement dominé par la range de mise du vilain et ne possède aucune valeur d'abattage réelle. Malgré une part importante d'air chez votre adversaire, votre main ne dispose pas de l'équité nécessaire pour poursuivre efficacement contre une mise mi-pot. Payer ici vous placerait dans une situation inconfortable sans aucune protection, vous forçant souvent à abandonner sur la turn ou la river. Le fold est la décision la plus disciplinée pour préserver votre tapis de 50 blindes et conserver votre énergie pour des spots plus favorables."
+            },
+            {
+                format: "MTT",
+                depth: 50,
+                pos: "CO(h) vs BTN(v)",
+                board: ['A♥', 'Q♣', 'J♦'],
+                hero: ['9♥', '9♣'],
+                opponentInfo: "Hero open au CO (34% ) preflop, Vilain en BB call (15%). Hero check flop et Vilain mise  3/4 pot",
+                trueRange: { tp: 43, medium: 28, draws: 21, air: 8 },
+                optimalAction: "Fold",
+                feedback: "Sur ce flop très connecté et orienté vers les broadways, votre paire de 9 est totalement dépassée par l'éventail adverse, qui contient une énorme proportion de paires supérieures, de quintes ou de tirages. La mise de 3/4 pot du vilain montre une force importante sur un board qui frappe violemment la range de défense de la BB. Votre main ne possède aucune équité réelle pour améliorer et se retrouve dominée par la quasi-totalité de sa range de mise. Le fold est donc la décision mathématiquement nécessaire pour éviter de perdre inutilement des jetons dans un coup où vous êtes largement battu."
+            },
+            {
+                format: "MTT",
+                depth: 50,
+                pos: "CO(h) vs BTN(v)",
+                board: ['A♥', 'Q♣', 'J♦'],
+                hero: ['A♠', 'A♣'],
+                opponentInfo: "Hero open au CO (34% ) preflop, Vilain en BB call (15%). Hero check flop et Vilain mise  3/4 pot",
+                trueRange: { tp: 30, medium: 32, draws: 24, air: 14 },
+                optimalAction: "Call",
+                feedback: "Sur ce board très coordonné, votre paire d'As est une main à forte valeur absolue mais vulnérable face aux multiples quintes et doubles paires possibles dans la range adverse. Payer la mise de 3/4 pot est la décision optimale, car relancer isolerait votre main contre ses seuls combos supérieurs ou des mains ayant une trop forte équité contre vous. Ce call permet de garder en jeu l'ensemble de ses tirages et de ses mains moyennes que vous dominez largement. Vous restez ainsi en contrôle pour réévaluer sur une turn qui pourrait ralentir l'action ou vous offrir une meilleure lecture."
+            },
+            {
+                format: "MTT",
+                depth: 50,
+                pos: "CO(h) vs BTN(v)",
+                board: ['A♥', 'Q♣', 'J♦'],
+                hero: ['A♠', '8♦'],
+                opponentInfo: "Hero open au CO (34% ) preflop, Vilain en BB call (15%). Hero check flop et Vilain mise  3/4 pot",
+                trueRange: { tp: 37, medium: 30, draws: 22, air: 11 },
+                optimalAction: "Fold",
+                feedback: "Sur ce board A♥ Q♣ J♦ hautement coordonné, votre As avec un 8 de kicker est une main marginale qui se retrouve rapidement dominée par la range de mise du vilain. La mise de 3/4 pot indique une force importante sur un flop qui favorise énormément l'éventail de défense adverse, incluant de nombreuses doubles paires et quintes. Payer ici vous placerait dans une situation inconfortable sans aucune protection réelle, vous forçant à abandonner sur la plupart des turns. Le fold est donc la décision la plus disciplinée pour préserver vos 50 blindes et éviter de vous empaler contre une range qui a largement touché ce tableau."
+            },
+            {
+                format: "MTT",
+                depth: 50,
+                pos: "CO(h) vs BTN(v)",
+                board: ['9♠', '8♦', '7♣'],
+                hero: ['A♥', 'K♠'],
+                opponentInfo: "Hero open au CO (34% ) preflop, Vilain en BB call (15%). Hero check flop et Vilain mise  3/4 pot",
+                trueRange: { tp: 23, medium: 10, draws: 27, air: 40 },
+                optimalAction: "Fold",
+                feedback: "Sur ce board ultra-connecté 9♠ 8♦ 7♣, votre hauteur As-Roi est en grande difficulté face à un cbet de 3/4 pot qui polarise fortement l'adversaire. La texture percute violemment la range de défense de la BB, rendant votre main vulnérable à une immense partie de ses tirages et de ses paires moyennes. Payer serait une erreur coûteuse, car vous n'avez pas de valeur d'abattage et vous êtes souvent dominé par ses combinaisons de quintes ou doubles paires. Le fold est la décision disciplinée pour protéger votre tapis de 50 blindes et rester concentré sur des situations à meilleure équité."
+            },
+            {
+                format: "MTT",
+                depth: 50,
+                pos: "CO(h) vs BTN(v)",
+                board: ['9♠', '8♦', '7♣'],
+                hero: ['A♠', 'A♥'],
+                opponentInfo: "Hero open au CO (34% ) preflop, Vilain en BB call (15%). Hero check flop et Vilain mise  3/4 pot",
+                trueRange: { tp: 23, medium: 10, draws: 28, air: 39 },
+                optimalAction: "Call",
+                feedback: "Sur ce board ultra-connecté, votre paire d'As reste une main puissante, mais elle est très vulnérable face aux nombreuses combinaisons de quintes et de double paires possibles dans la range adverse. Le call est la décision optimale car il permet de garder en jeu les nombreux tirages et mains moyennes que vous dominez, tout en évitant de faire gonfler le pot inutilement contre ses mains les plus fortes. Une relance ici isolerait votre main contre ce qu'il a de mieux, alors que le call préserve votre équité tout en contrôlant la taille du pot. Cette ligne disciplinée vous permet de réévaluer sereinement sur les streets suivantes"
+            },
+            {
+                format: "MTT",
+                depth: 50,
+                pos: "CO(h) vs BTN(v)",
+                board: ['9♠', '8♦', '7♣'],
+                hero: ['7♥', '6♥'],
+                opponentInfo: "Hero open au CO (34% ) preflop, Vilain en BB call (15%). Hero check flop et Vilain mise  3/4 pot",
+                trueRange: { tp: 18, medium: 9, draws: 28, air: 45 },
+                optimalAction: "Raise",
+                feedback: "Relancer avec 7♥ 6♥ sur ce board 9♠ 8♦ 7♣ est une excellente option pour transformer votre paire intermédiaire et votre tirage quinte par le bas en un bluff agressif. Votre main possède une équité substantielle contre la range de continuation adverse, tout en bloquant certaines de ses meilleures combinaisons de quintes. En augmentant les enjeux face à une mise de 3/4 pot, vous mettez une pression maximale sur ses mains moyennes et ses tirages qui ne peuvent pas supporter une relance. C'est un mouvement technique qui exploite la texture hautement dynamique du board pour sécuriser le coup immédiatement ou préparer un gros pot."
+            },
+            {
+                format: "MTT",
+                depth: 50,
+                pos: "CO(h) vs BTN(v)",
+                board: ['9♠', '8♦', '7♣'],
+                hero: ['A♠', '7♥'],
+                opponentInfo: "Hero open au CO (34% ) preflop, Vilain en BB call (15%). Hero check flop et Vilain mise  3/4 pot",
+                trueRange: { tp: 20, medium: 10, draws: 28, air: 42 },
+                optimalAction: "Fold",
+                feedback: "Sur ce board ultra-connecté 9♠ 8♦ 7♣, votre paire de 7 avec un As de kicker est trop fragile face à une mise de 3/4 pot. La texture percute violemment la range adverse et votre main est dominée par de très nombreuses combinaisons de paires supérieures ou de tirages quinte. Payer ici serait une erreur car vous n'avez quasiment aucune protection et vous seriez contraint d'abandonner sur la plupart des turns. Le fold est donc la décision disciplinée pour préserver votre tapis de 50 blindes et éviter de vous empaler dans un spot à très faible équité."
+            },
+            {
+                format: "MTT",
+                depth: 50,
+                pos: "CO(h) vs BTN(v)",
+                board: ['K♥', '6♣', '5♦'],
+                hero: ['K♣', '9♣'],
+                opponentInfo: "Hero open au CO (34% ) preflop, Vilain en BB call (15%). Hero check flop et Vilain mise  1/3 pot",
+                trueRange: { tp: 20, medium: 25, draws: 2, air: 53 },
+                optimalAction: "Raise",
+                feedback: "Sur ce board K♥ 6♣ 5♦, votre paire de Rois avec un kicker 9 est une main de grande valeur que vous devez impérativement protéger contre les tirages potentiels. Relancer face à sa mise de 1/3 pot est la décision optimale pour extraire immédiatement de la valeur de ses paires inférieures ou de ses nombreux tirages tout en niant l'équité de ses mains en air. Cette action agressive assoit votre domination sur ce board sec et force le vilain à prendre une décision difficile avec la majorité de sa range. C'est une ligne standard qui maximise votre profit avec une main de force moyenne-haute sur une texture qui vous favorise largement."
+            },
+            {
+                format: "MTT",
+                depth: 50,
+                pos: "CO(h) vs BTN(v)",
+                board: ['K♥', '6♣', '5♦'],
+                hero: ['A♣', 'T♥'],
+                opponentInfo: "Hero open au CO (34% ) preflop, Vilain en BB call (15%). Hero check flop et Vilain mise  1/3 pot",
+                trueRange: { tp: 25, medium: 27, draws: 2, air: 46 },
+                optimalAction: "Call",
+                feedback: "Sur ce tableau K♥ 6♣ 5♦, votre main hauteur As possède une équité correcte face à la large range d'air de votre adversaire qui représente 46% de son éventail. Payer une mise d'un tiers du pot est la décision optimale, car elle vous permet de conserver l'initiative et de garder en jeu ses bluffs tout en contrôlant la taille du pot avec une main qui reste une valeur de bluff-catcher décente. Une relance ici serait souvent inutile car elle ferait coucher ses mains que vous battez tout en vous isolant contre ses mains faites. C'est une défense disciplinée qui vous permet de réaliser votre équité tout en attendant de meilleures opportunités de valorisation sur les streets suivantes."
+            },
+            {
+                format: "MTT",
+                depth: 50,
+                pos: "CO(h) vs BTN(v)",
+                board: ['K♥', '6♣', '5♦'],
+                hero: ['A♥', '9♠'],
+                opponentInfo: "Hero open au CO (34% ) preflop, Vilain en BB call (15%). Hero check flop et Vilain mise  1/3 pot",
+                trueRange: { tp: 25, medium: 26, draws: 2, air: 47 },
+                optimalAction: "Fold",
+                feedback: "Sur ce board K♥ 6♣ 5♦, votre main hauteur As ne possède aucune valeur d'abattage réelle face à la mise du vilain. Bien que vous ayez un bloqueur sur le cœur, votre main reste largement dominée par la range adverse composée de nombreuses paires moyennes ou de rois. Le fold est la décision la plus disciplinée pour préserver votre tapis de 50 blindes et éviter de vous aventurer dans un coup où vous êtes mathématiquement battu. Payer ici serait une erreur car vous n'avez pas d'équité suffisante pour réaliser un profit face à son agression, même avec un sizing réduit."
+            },
+            {
+                format: "MTT",
+                depth: 50,
+                pos: "CO(h) vs BTN(v)",
+                board: ['5♣', '5♥', '4♦'],
+                hero: ['A♠', 'Q♠'],
+                opponentInfo: "Hero open au CO (34% ) preflop, Vilain en BB call (15%). Hero check flop et Vilain mise  mi-pot",
+                trueRange: { tp: 28, medium: 8, draws: 7, air: 57 },
+                optimalAction: "Raise",
+                feedback: "Sur ce board pairé 5♣ 5♥ 4♦, relancer avec A♠ Q♠ est une excellente opportunité de transformer votre hauteur As en un bluff puissant. La mise mi-pot adverse sur cette texture sèche indique souvent une polarisation vers des mains moyennes ou de l'air, que vous pouvez exploiter grâce à votre avantage de range initial au bouton. Cette relance met une pression maximale sur sa large portion d'air de 57% tout en niant l'équité de ses cartes hautes. C'est une ligne agressive qui sécurise le pot immédiatement et capitalise sur la structure basse du flop où votre main est techniquement devant la majorité de sa range de bluff."
+            },
+            {
+                format: "MTT",
+                depth: 50,
+                pos: "CO(h) vs BTN(v)",
+                board: ['5♣', '5♥', '4♦'],
+                hero: ['A♠', '8♣'],
+                opponentInfo: "Hero open au CO (34% ) preflop, Vilain en BB call (15%). Hero check flop et Vilain mise  mi-pot",
+                trueRange: { tp: 25, medium: 8, draws: 7, air: 60 },
+                optimalAction: "Fold",
+                feedback: "Sur ce tableau pairé 5♣ 5♥ 4♦, votre hauteur As ne possède aucune valeur d'abattage face à une mise de mi-pot. Bien que vous bloquiez quelques combinaisons de quintes, votre main est dominée par l'éventail adverse qui contient une part importante de paires et de meilleures hauteurs. Le fold est la décision disciplinée pour préserver vos jetons, car payer ici vous laisserait hors de position avec une main incapable de gagner à l'abattage. Économiser votre tapis de 50 blindes dans ce spot est préférable à une défense sans équité réelle."
+            },
+            {
+                format: "MTT",
+                depth: 50,
+                pos: "CO(h) vs BTN(v)",
+                board: ['5♣', '5♥', '4♦'],
+                hero: ['8♠', '7♠'],
+                opponentInfo: "Hero open au CO (34% ) preflop, Vilain en BB call (15%). Hero check flop et Vilain mise  mi-pot",
+                trueRange: { tp: 22, medium: 8, draws: 8, air: 62 },
+                optimalAction: "Call",
+                feedback: "Sur ce board 5♣ 5♥ 4♦, votre main 8♠ 7♠ constitue une gutshot qui possède une équité correcte et une excellente jouabilité pour réaliser votre potentiel sur une turn connectée. Le call est la décision optimale car il permet de rester en jeu face à l'air adverse qui compose 62% de sa range, tout en contrôlant la taille du pot avec un projet qui peut se transformer en bluff puissant. Cette ligne disciplinée évite de gonfler inutilement le pot tout en conservant vos chances d'améliorer votre main sur les streets suivantes. C'est une défense standard qui maximise la réalisation de votre équité face à un sizing de mi-pot."
+            },
+
+            {
+                format: "Expresso",
+                depth: 15,
+                pos: "SB(h) vs BB(v)",
+                board: ['5♥', '4♦', '4♣'],
+                hero: ['Q♦', '5♦'],
+                opponentInfo: "Preflop héro limp SB vs Call BB. Hero check.BB bet 1bb",
+                trueRange: { tp: 30, medium: 0, draws: 15, air: 55 },
+                optimalAction: "Raise",
+                feedback: "Le Raise est l'action optimale ici car le board 5♥ 4♦ 4♣ est extrêmement dynamique et avantage ton range de SB par rapport à celui de BB, surtout avec ton 5 qui te donne une paire. En relançant, tu valorises immédiatement tes mains moyennes tout en maximisant la fold equity contre une grande partie du range adverse composée d'air (55%). Enfin, cette agressivité te permet de prendre le contrôle du coup sur ce board pairé où BB a souvent une range très faible et capped."
+            },
+            {
+                format: "Expresso",
+                depth: 15,
+                pos: "SB(h) vs BB(v)",
+                board: ['5♥', '4♦', '4♣'],
+                hero: ['Q♦', '7♠'],
+                opponentInfo: "Preflop héro limp SB vs Call BB. Hero check.BB bet 1bb",
+                trueRange: { tp: 34, medium: 0, draws: 13, air: 53 },
+                optimalAction: "Fold",
+                feedback: "Le fold est la décision la plus rigoureuse car ta main, une simple hauteur Dame, possède une équité trop faible pour continuer sur ce board 5-4-4. Avec seulement 15bb, il est crucial de ne pas gaspiller ton tapis en flottant avec de l'air, d'autant que le board pairé avantage considérablement la range du BB qui peut facilement détenir un 4 ou une petite paire. Préserve ton capital pour des spots plus favorables ou des situations où tu possèdes au moins une réelle équité, plutôt que de tenter de bluffer un adversaire qui ne lâchera probablement pas sa main sur ce type de texture."
+            },
+            {
+                format: "Expresso",
+                depth: 15,
+                pos: "SB(h) vs BB(v)",
+                board: ['5♥', '4♦', '4♣'],
+                hero: ['5♠', '4♠'],
+                opponentInfo: "Preflop héro limp SB vs Call BB. Hero check.BB bet 1bb",
+                trueRange: { tp: 22, medium: 0, draws: 16, air: 62 },
+                optimalAction: "Call",
+                feedback: "Avec un Full House sur ce board pairé, le call est la meilleure option pour maximiser votre valeur en laissant le BB bluffer avec sa large range. Ne relancez pas tout de suite pour ne pas faire fuir ses mains faibles et capitalisez plutôt sur les streets suivantes pour extraire le maximum."
+            },
+            {
+                format: "Expresso",
+                depth: 10,
+                pos: "BTN(v) vs BB(h)",
+                board: ['7♠', '3♣', '2♦'],
+                hero: ['8♦', '5♦'],
+                opponentInfo: "HU.Préflop Vilain limp (BU) et bet 1bb suite check Hero",
+                trueRange: { tp: 28, medium: 23, draws: 1, air: 48 },
+                optimalAction: "Raise",
+                feedback: "Le raise est l'action optimale sur ce board très sec pour punir la large part de mains faibles dans la range de votre adversaire. Cette agressivité immédiate maximise votre fold equity en forçant le fold de sa multitude de mains sans valeur. En prenant ainsi le contrôle du coup, vous sécurisez le pot contre un range adverse qui ne peut pas assumer une pression soutenue."
+            },
+            {
+                format: "Expresso",
+                depth: 10,
+                pos: "BTN(v) vs BB(h)",
+                board: ['7♠', '3♣', '2♦'],
+                hero: ['Q♥', '8♣'],
+                opponentInfo: "HU. Préflop Vilain limp (BU) et bet 1bb suite check Hero au flop.",
+                trueRange: { tp: 27, medium: 23, draws: 2, air: 48 },
+                optimalAction: "Fold",
+                feedback: "Le fold est la décision optimale car votre hauteur Dame possède une équité trop faible face à la range adverse sur ce board sec. Bien que la range de vilain contienne beaucoup d'air, votre main ne bat aucun de ses paris en value et n'offre aucune perspective d'amélioration. Il vaut mieux préserver votre tapis pour des situations où vous avez un réel potentiel d'équité plutôt que de tenter de bluffer un adversaire qui ne lâchera pas ses paires."
+            },
+            {
+                format: "Expresso",
+                depth: 10,
+                pos: "BTN(v) vs BB(h)",
+                board: ['7♠', '3♣', '2♦'],
+                hero: ['6♠', '2♠'],
+                opponentInfo: "HU. Préflop Vilain limp (BU) et bet 1bb suite check Hero",
+                trueRange: { tp: 27, medium: 20, draws: 2, air: 51 },
+                optimalAction: "Call",
+                feedback: "Le call est l'action optimale ici, car votre paire de deux possède une équité suffisante pour défendre face à une range adverse composée à plus de 50 pour cent d'air. Sur ce board sec, cette main de force moyenne agit comme un bluff catcher efficace. En payant, vous restez dans le coup à faible coût tout en laissant l'adversaire continuer à bluffer avec ses mains totalement déconnectées du flop."
+            },
+ {
+                format: "Expresso",
+                depth: 10,
+                pos: "BTN(v) vs BB(h)",
+                board: ['8♥', '6♣', '5♦'],
+                hero: ['4♠', '2♠'],
+                opponentInfo: "HU. Préflop Vilain limp (BU) et bet 1bb suite check Hero",
+                trueRange: { tp: 25, medium: 15, draws: 40, air: 20 },
+                optimalAction: "Call",
+                feedback: "Le call est l action optimale ici car votre main possède une équité correcte sur ce board très connecté et dynamique. Avec un tirage gutshot et une main de faible valeur, vous avez besoin de conserver vos jetons tout en restant dans le coup face à une range adverse qui contient énormément de tirages et de paires moyennes. Payer vous permet de réaliser votre équité à moindre coût sans transformer votre main en bluff inutile, tout en gardant une option pour améliorer votre jeu sur les streets suivantes."
+            },
+            {
+                format: "Expresso",
+                depth: 10,
+                pos: "BTN(v) vs BB(h)",
+                board: ['8♥', '6♣', '5♦'],
+                hero: ['Q♠', '8♣'],
+                opponentInfo: "HU. Préflop Vilain limp (BU) et bet 1bb suite check Hero",
+                trueRange: { tp: 22, medium: 13, draws: 43, air: 22 },
+                optimalAction: "Raise",
+                feedback: "Le Raise est l'action optimale ici : le board 8♥ 6♣ 5♦ est très dynamique et avantage considérablement votre range de défense en Big Blind par rapport à celle du Bouton. Cette texture connectée contient de nombreux tirages et paires moyennes que vous dominez, rendant une agression immédiate très efficace pour maximiser votre fold equity. En relançant, vous reprenez le contrôle du coup et punissez la passivité adverse tout en protégeant votre équité contre les nombreuses cartes qui pourraient dégrader votre main sur les streets suivantes."
+            },
+ {
+                format: "Expresso",
+                depth: 10,
+                pos: "BTN(v) vs BB(h)",
+                board: ['8♥', '6♣', '5♦'],
+                hero: ['K♥', '3♥'],
+                opponentInfo: "HU. Préflop Vilain limp (BU) et bet 1bb suite check Hero",
+                trueRange: { tp: 26, medium: 14, draws: 42, air: 18 },
+                optimalAction: "Fold",
+                feedback: "Le Fold est la décision optimale ici. Malgré la part d'air adverse (18%), le board 8♥ 6♣ 5♦ est extrêmement connecté et avantage considérablement votre range de défense en Big Blind face à un adversaire qui a limpé.Avec une simple hauteur Roi, votre équité face à la range adverse (dominée par 42% de tirages et 26% de Top Paire) est insuffisante pour justifier un call ou une relance à 10bb de profondeur. Votre main ne possède aucun potentiel d'amélioration significative et ne peut pas suivre une agression ultérieure. Il est préférable de conserver vos jetons pour des spots où vous disposez d'un meilleur potentiel d'équité ou de tirages plus robustes."
+            },
+  {
+                format: "Expresso",
+                depth: 10,
+                pos: "BTN(v) vs BB(h)",
+                board: ['9♣', '6♣', '2♦'],
+                hero: ['9♠', '5♣'],
+                opponentInfo: "HU. Préflop Vilain limp (BU) et bet 1bb suite check Hero",
+                trueRange: { tp: 22, medium: 21, draws: 7, air: 50 },
+                optimalAction: "Raise",
+                feedback: "Le Raise est l'action optimale ici. Ce board 9♣ 6♣ 2♦ est relativement sec, et avec une paire de 9 (Top Paire), vous dominez une large partie de la range adverse qui contient 50% d'air. En relançant, vous protégez votre main contre les tirages (bien que peu nombreux, 7%) et vous maximisez votre fold equity en forçant l'abandon immédiat des nombreuses mains faibles du bouton. Cette agressivité punit la passivité du limp préflop adverse et sécurise le pot immédiatement dans ce format shortstack où la conservation des jetons est primordiale."
+            },
+            {
+                format: "Expresso",
+                depth: 10,
+                pos: "BTN(v) vs BB(h)",
+                board: ['9♣', '6♣', '2♦'],
+                hero: ['K♥', '8♥'],
+                opponentInfo: "HU. Préflop Vilain limp (BU) et bet 1bb suite check Hero",
+                trueRange: { tp: 27, medium: 19, draws: 8, air: 46 },
+                optimalAction: "Fold",
+                feedback: "Le Fold est l'action optimale ici. Avec une hauteur Roi, votre équité est insuffisante face à une range adverse qui contient 27% de Top Paire et 19% de paires moyennes, ces dernières dominant largement votre main. Bien que la range adverse contienne une part importante d'air (46%), votre main ne possède aucune valeur au showdown et aucun tirage pour améliorer vos chances sur les streets suivantes. Dans ce format shortstack, il est crucial de ne pas gaspiller vos jetons dans des situations où vous ne pouvez pas suivre une agression ultérieure ou améliorer votre équité."
+            },
+            {
+                format: "Expresso",
+                depth: 10,
+                pos: "BTN(v) vs BB(h)",
+                board: ['9♣', '6♣', '2♦'],
+                hero: ['7♦', '2♥'],
+                opponentInfo: "HU. Préflop Vilain limp (BU) et bet 1bb suite check Hero",
+                trueRange: { tp: 27, medium: 17, draws: 8, air: 48 },
+                optimalAction: "Call",
+                feedback: "Le Call est optimal ici car votre paire de 2 sert de bluff catcher face à une range adverse composée à 48% d air sur ce board relativement sec. Cette décision vous permet de rester dans le coup à faible coût en exploitant la passivité et la faiblesse de l adversaire. Vous conservez ainsi une équité suffisante pour contester ses mises sans surexposer votre tapis, tout en laissant l adversaire continuer à bluffer avec ses mains déconnectées du flop."
+            },
+            {
+                format: "Expresso",
+                depth: 10,
+                pos: "BTN(v) vs BB(h)",
+                board: ['A♣', 'J♣', 'T♦'],
+                hero: ['J♥', '9♦'],
+                opponentInfo: "HU. Préflop Vilain limp (BU) et bet 1bb suite check Hero",
+                trueRange: { tp: 8, medium: 15, draws: 18, air: 59 },
+                optimalAction: "Raise",
+                feedback: "Le Raise est l'action optimale ici. Ce board A♣ J♣ T♦ est extrêmement dynamique et contient de nombreux tirages quinte et couleur, rendant votre paire de Valets vulnérable si vous vous contentez de payer. Avec 59% d'air dans la range adverse et une large part de mains moyennes, cette agression immédiate exploite parfaitement la faiblesse du bouton et maximise votre fold equity avant qu'une carte effrayante ne tombe. En relançant, vous reprenez le contrôle du coup et protégez votre équité tout en punissant la passivité adverse."
+            },
+            {
+                format: "Expresso",
+                depth: 10,
+                pos: "BTN(v) vs BB(h)",
+                board: ['A♣', 'J♣', 'T♦'],
+                hero: ['T♠', '2♠'],
+                opponentInfo: "HU. Préflop Vilain limp (BU) et bet 1bb suite check Hero",
+                trueRange: { tp: 8, medium: 15, draws: 19, air: 58 },
+                optimalAction: "Call",
+                feedback: "Le Call est l'action optimale ici pour transformer votre paire de 10 en bluff catcher face à une range adverse composée à 58% d'air sur ce board très dynamique. Dans ce format shortstack (10bb), votre main possède une équité correcte pour défendre contre une mise de continuation d'une blinde, surtout en considérant que vilain mise énormément de mains faibles après son limp préflop. Payer vous permet de contrôler la taille du pot et de garder votre adversaire dans le coup avec ses nombreux bluffs, tout en évitant de transformer votre main en bluff inutile par un raise sur un board où il a un avantage de range sur les tirages quinte et couleur."
+            },
+   {
+                format: "Expresso",
+                depth: 15,
+                pos: "BTN(v) vs BB(h)",
+                board: ['8♠', '6♦', '3♦'],
+                hero: ['9♣', '7♥'],
+                opponentInfo: "Vilain open au BTN preflop et cbet flop 1/3 pot",
+                trueRange: { tp: 21, medium: 3, draws: 15, air: 61 },
+                optimalAction: "Raise",
+                feedback: "Le Raise est l'action optimale ici pour exploiter la part massive de 61% d'air chez votre adversaire sur ce board très dynamique. Votre tirage gutshot vous offre une équité correcte tout en vous permettant de prendre immédiatement le contrôle du pot face à une range adverse vulnérable. En agressant maintenant, vous maximisez votre fold equity et punissez efficacement son cbet avec une main qui a tout intérêt à faire plier le field adverse."
+            },
+            {
+                format: "Expresso",
+                depth: 15,
+                pos: "BTN(v) vs BB(h)",
+                board: ['8♠', '6♦', '3♦'],
+                hero: ['K♣', 'J♠'],
+                opponentInfo: "Vilain open au BTN preflop et cbet flop 1/3 pot",
+                trueRange: { tp: 25, medium: 3, draws: 15, air: 57 },
+                optimalAction: "Fold",
+                feedback: "Le Fold est l'action optimale ici. Bien que la range adverse contienne une forte proportion d'air (57%), votre hauteur Roi est dominée par l'éventail de continuation du bouton sur ce board connecté, et vous n'avez aucun tirage pour améliorer votre main. Payer serait une erreur de bluff catching contre une range qui possède assez de value (25% de Top Paire) pour ne pas vous laisser gagner le coup, et relancer transformerait votre main en un bluff sans équité réelle. À 15bb de profondeur, il est préférable de préserver vos jetons pour des spots où vous possédez une meilleure réalisation d'équité ou une position dominante."
+            },
+            {
+                format: "Expresso",
+                depth: 15,
+                pos: "BTN(v) vs BB(h)",
+                board: ['8♠', '6♦', '3♦'],
+                hero: ['A♥', 'T♥'],
+                opponentInfo: "Vilain open au BTN preflop et cbet flop 1/3 pot",
+                trueRange: { tp: 22, medium: 4, draws: 16, air: 58 },
+                optimalAction: "Call",
+                feedback: "Le Call est l'action optimale pour la valeur de vos deux overcards (As et 10) et votre capacité à battre une large portion de la range d'air adverse (58%). Vous jouez ici pour réaliser votre équité sur les overcards qui pourraient devenir la meilleure paire, tout en contrôlant la taille du pot face à un c-bet standard sur un board connecté où votre adversaire peut bluffer massivement. L'objectif est de garder le pot petit et d'aviser sur une turn qui améliorerait votre main ou qui permettrait de prendre le relais si l'adversaire montre une faiblesse."
+            },
+                      {
+                format: "Cash Game",
+                depth: 100,
+                pos: "UTG1(v) vs BB(h)",
+                board: ['K♥', '7♠', '2♠'],
+                hero: ['7♦', '6♦'],
+                opponentInfo: "Vilain open (10%) 5bb, hero call en BB(22%) . Vilain UTG cbet flop 1/3 pot.",
+                trueRange: { tp: 38, medium: 27, draws: 5, air: 30 },
+                optimalAction: "Raise",
+                feedback: "le solver suggère un raise, il s'agit d'une ligne exploitante très spécifique visant à punir une trop grande fréquence de c-bet avec de l'air, mais en pratique contre un UTG 10%, cette relance est souvent un over-bluff qui vous place dans un spot difficile."
+            },
+            {
+                format: "Cash Game",
+                depth: 100,
+                pos: "UTG1(v) vs BB(h)",
+                board: ['K♥', '7♠', '2♠'],
+                hero: ['A♥', 'Q♥'],
+                opponentInfo: "Vilain open (10%) 5bb, hero call en BB(22%) . Vilain UTG cbet flop 1/3 pot.",
+                trueRange: { tp: 40, medium: 30, draws: 7, air: 23 },
+                optimalAction: "Fold",
+                feedback: "Le fold avec As-Dame est ici la décision la plus prudente car face à une relance UTG aussi serrée, votre main est dominée par une grande partie de sa range de continuation. Bien que vous ayez une certaine équité, vous restez souvent derrière des paires supérieures ou des Rois mieux kickés sans certitude de réaliser votre équité. Payer demande d'être prêt à naviguer dans des pots compliqués hors de position, ce qui rend le coucher plus rentable sur le long terme. Préserver votre capital est préférable à engager des jetons dans un scénario où vos options deviennent rapidement limitées si vous ne touchez pas une Dame ou un As."
+            },
+            {
+                format: "Cash Game",
+                depth: 100,
+                pos: "UTG1(v) vs BB(h)",
+                board: ['K♥', '7♠', '2♠'],
+                hero: ['J♣', 'J♠'],
+                opponentInfo: "Vilain open (10%) 5bb, hero call en BB(22%) . Vilain UTG cbet flop 1/3 pot.",
+                trueRange: { tp: 43, medium: 27, draws: 3, air: 27 },
+                optimalAction: "Call",
+                feedback: "Avec vos Valets sur ce board hauteur Roi, la stratégie GTO recommande le call pour contrôler la taille du pot et préserver votre équité de showdown. Relancer isolerait votre main face à une range UTG solide qui contient de nombreux Rois dominants, tandis que vous coucher serait trop faible face à un c-bet de seulement un tiers du pot. Votre main possède encore une bonne valeur contre les bluffs et les tirages que Vilain peut miser par protection ou semi-bluff. En callant, vous gardez la main adverse dans son range de bluff tout en évitant de faire grossir le pot inutilement avec une main qui sera difficile à jouer sur des cartes supérieures au valet sur les streets suivantes."
+            },
+            {
+                format: "Cash Game",
+                depth: 100,
+                pos: "UTG1(v) vs BB(h)",
+                board: ['Q♠', 'J♦', '3♣'],
+                hero: ['T♥', '8♥'],
+                opponentInfo: "Vilain open (10%) 5bb, hero call en BB(22%) . Vilain UTG cbet flop 1/3 pot.",
+                trueRange: { tp: 42, medium: 43, draws: 0, air: 15 },
+                optimalAction: "Call",
+                feedback: "Sur ce board Q♠ J♦ 3♣, payer avec votre tirage quinte ventrale T♥ 8♥ est une décision mathématiquement cohérente face à un c-bet d'un tiers du pot qui vous offre une cote avantageuse. Bien que la range de l'UTG soit très forte, votre main possède suffisamment d'équité résiduelle et de potentiel d'amélioration turn pour justifier ce call. Cette défense est conforme aux principes de protection d'équité en Big Blind, vous permettant de rester dans le coup pour exploiter d'éventuelles cartes favorables. En conservant cette main, vous évitez de vous laisser pousser hors du pot tout en maintenant une pression sur des textures où votre adversaire ne peut pas continuer indéfiniment."
+            },
+            {
+                format: "Cash Game",
+                depth: 100,
+                pos: "UTG1(v) vs BB(h)",
+                board: ['Q♠', 'J♦', '3♣'],
+                hero: ['A♦', 'T♦'],
+                opponentInfo: "Vilain open (10%) 5bb, hero call en BB(22%) . Vilain UTG cbet flop 1/3 pot.",
+                trueRange: { tp: 39, medium: 48, draws: 0, air: 13 },
+                optimalAction: "Raise",
+                feedback: "Relancer avec As-Dix suité sur ce flop Q-J-3 est une stratégie offensive pertinente car votre main combine des overcartes, une gutshot et une excellente jouabilité post-flop qui bloque des mains fortes chez votre adversaire. Cette agression tire parti de l'avantage de range global tout en punissant les paires moyennes de Vilain qui sont souvent trop vulnérables pour supporter une forte pression sur ce board coordonné. Si Vilain suit votre relance, vous devrez réévaluer la situation au turn, mais votre main possède suffisamment d'équité pour rester compétitive face à une grande partie de sa range de continuation. C'est une ligne qui transforme une main à fort potentiel en un bluff puissant, très efficace contre les ranges d'open UTG qui manquent souvent de défenses solides face à une agression lourde."
+            },
+            {
+                format: "Cash Game",
+                depth: 100,
+                pos: "UTG1(v) vs BB(h)",
+                board: ['Q♠', 'J♦', '3♣'],
+                hero: ['J♥', 'T♠'],
+                opponentInfo: "Vilain open (10%) 5bb, hero call en BB(22%) . Vilain UTG cbet flop 1/3 pot.",
+                trueRange: { tp: 43, medium: 40, draws: 0, air: 17 },
+                optimalAction: "Fold",
+                feedback: "Sur ce flop Q♠ J♦ 3♣, coucher votre paire de Valets avec tirage ventrale est une décision rigoureuse car face à une relance UTG de 10%, votre main est souvent dominée par des combinaisons supérieures comme KQ, QJ ou AJ que Vilain possède en majorité dans sa range de c-bet. Bien que vous ayez une équité correcte, vous êtes confronté à un avantage de range net pour l'adversaire qui possède toutes les surpaires et les meilleures top paires, ce qui rend la suite du coup difficile à manœuvrer. Payer ici vous place dans une situation délicate où vous risquez de devoir abandonner sur de nombreuses turns, surtout contre un profil tight qui ne mise pas ses jetons à la légère. Le fold est donc une stratégie prudente pour préserver votre tapis, évitant ainsi de surjouer une main intermédiaire qui ne fait pas partie du cœur de votre range de défense optimale dans ce spot."
+            },
+   {
+                format: "Cash Game",
+                depth: 100,
+                pos: "UTG1(v) vs BB(h)",
+                board: ['9♥', '8♠', '6♣'],
+                hero: ['A♠', 'J♣'],
+                opponentInfo: "Vilain open (10%) 5bb, hero call en BB(22%) . Vilain UTG cbet flop mi-pot.",
+                trueRange: { tp: 29, medium: 0, draws: 17, air: 54 },
+                optimalAction: "Fold",
+                feedback: "Sur ce board 9♥ 8♠ 6♣, votre main A♠ J♣ est trop faible et manque de connectivité pour justifier un call face à une mise de mi-pot, surtout contre une range UTG solide. Le board percute très bien la range adverse et votre As-Valet ne possède quasiment aucune équité pour améliorer, vous laissant dans une situation complexe hors de position. Payer ici vous conduirait souvent à devoir abandonner sur la turn ou la river sans certitude d'avoir la meilleure main, ce qui est une source majeure de perte de jetons. Le fold est donc l'action la plus recommandée pour préserver votre tapis et vous concentrer sur des spots plus favorables."
+            },
+            {
+                format: "Cash Game",
+                depth: 100,
+                pos: "UTG1(v) vs BB(h)",
+                board: ['9♥', '8♠', '6♣'],
+                hero: ['9♣', '9♦'],
+                opponentInfo: "Vilain open (10%) 5bb, hero call en BB(22%) . Vilain UTG cbet flop mi-pot.",
+                trueRange: { tp: 25, medium: 0, draws: 16, air: 59 },
+                optimalAction: "Raise",
+                feedback: "Sur ce board 9♥ 8♠ 6♣, votre brelan de 9 est une main extrêmement puissante qui demande une protection immédiate, rendant la relance (raise) indispensable pour construire le pot et contrer les nombreux tirages présents (quintes et doubles paires). Contre une range adverse qui contient beaucoup d'air et de mains marginales suite à ce c-bet mi-pot, relancer permet d'extraire de la valeur dès maintenant sur les overpaires, les tirages ou les mains moyennes de Vilain. Ne pas relancer serait une erreur stratégique majeure, car vous risqueriez de donner une carte gratuite à un tirage tout en manquant l'occasion de valoriser votre monstre face à sa range de continuation. Cette action est l'ajustement optimal pour maximiser l'EV de votre main sur un board aussi dynamique et risqué."
+            },
+            {
+                format: "Cash Game",
+                depth: 100,
+                pos: "UTG1(v) vs BB(h)",
+                board: ['9♥', '8♠', '6♣'],
+                hero: ['2♥', '2♠'],
+                opponentInfo: "Vilain open (10%) 5bb, hero call en BB(22%) . Vilain UTG cbet flop mi-pot.",
+                trueRange: { tp: 28, medium: 0, draws: 15, air: 57 },
+                optimalAction: "Call",
+                feedback: "Payer avec une paire de 2 sur un board aussi dynamique (9-8-6) est un choix stratégique audacieux qui sollicite votre capacité à identifier les failles dans la range adverse. Le solver préconise ce call pour maintenir la range de Vilain large, en capturant ses nombreux bluffs et tirages, tout en conservant le contrôle sur la taille du pot. Cette action permet de réaliser votre équité brute face à une range composée majoritairement d'air, mais demande une grande discipline. Soyez toutefois vigilant sur les cartes de turn qui dégraderaient la force de votre main, car vous devrez probablement abandonner face à une poursuite de l'agression."
+            },
+            {
+                format: "Cash Game",
+                depth: 100,
+                pos: "BTN(v) vs BB(h)",
+                board: ['9♥', '8♥', '6♦'],
+                hero: ['K♥', '7♥'],
+                opponentInfo: "Vilain open (35%) 4bb, hero call en BB(39%) . Vilain cbet flop mi-pot.",
+                trueRange: { tp: 25, medium: 3, draws: 29, air: 43 },
+                optimalAction: "Raise",
+                feedback: "Relancer avec votre tirage couleur et quinte bilatéral (OESD) sur ce flop 9♥ 8♥ 6♦ est l'action optimale car votre main possède une équité immense contre la range adverse tout en bloquant ses meilleures combinaisons. Ce mouvement agressif construit immédiatement un gros pot lorsque vous êtes devant et exerce une pression maximale sur la large part d'air (43%) et les mains fragiles présentes dans sa range de c-bet. En prenant l'initiative, vous facilitez également vos décisions futures tout en empêchant votre adversaire de réaliser son équité gratuitement avec ses mains marginales. C'est une stratégie qui exploite parfaitement la dynamique très connectée de ce tableau, transformant votre fort potentiel en un bluff très efficace et difficile à contrer."
+            },
+            {
+                format: "Cash Game",
+                depth: 100,
+                pos: "BTN(v) vs BB(h)",
+                board: ['9♥', '8♥', '6♦'],
+                hero: ['A♠', '6♠'],
+                opponentInfo: "Vilain open (35%) 4bb, hero call en BB(39%) . Vilain cbet flop mi-pot.",
+                trueRange: { tp: 24, medium: 3, draws: 33, air: 40 },
+                optimalAction: "Fold",
+                feedback: "Sur ce flop 9♥ 8♥ 6♦, votre paire de 6 avec un As est une main trop marginale et vulnérable face à un c-bet de mi-pot, car elle est dominée par une grande partie de la range de continuation adverse incluant toutes les overpaires et les meilleures paires. Bien que vous ayez une petite équité, le board est extrêmement connecté et offre trop de possibilités d'amélioration à la range de Vilain, rendant votre main très difficile à défendre sur les streets suivantes. Payer ici vous expose à des décisions complexes et coûteuses si l'adversaire continue de miser, alors que vos chances de rester devant jusqu'à l'abattage sont faibles. Le fold est donc la décision la plus prudente pour préserver votre tapis dans ce spot où votre main ne possède pas suffisamment de force pour contrer l'agression."
+            },
+            {
+                format: "Cash Game",
+                depth: 100,
+                pos: "BTN(v) vs BB(h)",
+                board: ['9♥', '8♥', '6♦'],
+                hero: ['5♦', '6♦'],
+                opponentInfo: "Vilain open (35%) 4bb, hero call en BB(39%) . Vilain cbet flop mi-pot.",
+                trueRange: { tp: 25, medium: 3, draws: 32, air: 40 },
+                optimalAction: "Call",
+                feedback: "Sur ce board très dynamique 9♥ 8♥ 6♦, votre paire de 6 avec un kicker faible possède une équité correcte mais reste vulnérable face à la range de continuation adverse qui est extrêmement riche en tirages et en paires supérieures. Payer est l'action recommandée car elle vous permet de conserver l'ensemble de la range de bluff de Vilain tout en évitant de surjouer une main qui ne sera que rarement devant une mise de continuation sur une texture aussi connectée. Relancer serait ici une erreur, car vous vous isoleriez face aux mains qui vous dominent déjà tout en faisant coucher le reste de son air, ce qui annulerait votre avantage positionnel théorique. Continuez donc à call pour évaluer le turn, tout en restant prêt à abandonner face à une agression soutenue si la carte ne vous apporte pas une amélioration significative."
+            },
+            {
+                format: "Cash Game",
+                depth: 100,
+                pos: "BTN(v) vs BB(h)",
+                board: ['J♦', '7♦', '2♦'],
+                hero: ['5♦', '4♦'],
+                opponentInfo: "Vilain open (35%) 4bb, hero call en BB(39%) . Vilain cbet flop mi-pot.",
+                trueRange: { tp: 24, medium: 17, draws: 21, air: 38 },
+                optimalAction: "Call",
+                feedback: "Avec une couleur floppée, le call est une décision solide qui vous permet de réaliser votre équité tout en gardant le contrôle du pot face à cette mise de mi-pot. Bien que votre flush soit vulnérable face à des couleurs supérieures plausibles dans la range de relance au bouton, abandonner une main aussi forte serait une erreur stratégique. Payer vous permet de naviguer prudemment dans ce coup tout en restant en jeu pour évaluer les cartes à venir sans vous engager inutilement. Soyez simplement vigilant si l'agression devient disproportionnée, car une flush faible reste une main à risque sur des boards aussi coordonnés."
+            },
+            {
+                format: "Cash Game",
+                depth: 100,
+                pos: "BTN(v) vs BB(h)",
+                board: ['J♦', '7♦', '2♦'],
+                hero: ['3♦', '3♥'],
+                opponentInfo: "Vilain open (35%) 4bb, hero call en BB(39%) . Vilain cbet flop mi-pot.",
+                trueRange: { tp: 25, medium: 16, draws: 28, air: 31 },
+                optimalAction: "Call",
+                feedback: "Sur ce flop monochrome J♦ 7♦ 2♦, payer avec votre paire de 3 et votre tirage couleur est une décision prudente qui vous permet de conserver votre équité sans gonfler inutilement le pot face à une mise de mi-pot. Relancer serait contre-productif car vous risqueriez de faire coucher les mains moins bonnes (air) tout en vous isolant contre des flushes supérieures ou des mains mieux protégées. En optant pour le call, vous maintenez la largeur de la range adverse, ce qui vous offre de meilleures opportunités de réaliser votre équité sur les cartes à venir tout en contrôlant la variance. C'est une stratégie de défense classique qui évite de transformer une main à potentiel en un bluff risqué dans un spot où Vilain peut encore miser beaucoup de mains que vous dominez."
+            },
+            {
+                format: "Cash Game",
+                depth: 100,
+                pos: "BTN(v) vs BB(h)",
+                board: ['J♦', '7♦', '2♦'],
+                hero: ['A♠', 'Q♠'],
+                opponentInfo: "Vilain open (35%) 4bb, hero call en BB(39%) . Vilain cbet flop mi-pot.",
+                trueRange: { tp: 25, medium: 17, draws: 29, air: 29 },
+                optimalAction: "Fold",
+                feedback: "Sur ce board J♦ 7♦ 2♦, votre main sans aucun carreau est extrêmement vulnérable car vous ne possédez aucune équité pour améliorer face à une range adverse qui contient énormément de flushs ou des mains possédant au moins un carreau. Le c-bet mi-pot de Vilain est ici polarisé vers des mains avec un carreau pour la protection ou des mains faites fortes, rendant la poursuite du coup très risquée sans le moindre potentiel de tirage de votre côté. Votre main se retrouve en position de bluff-catcher pur, souvent dominée par toute main possédant un carreau, ce qui justifie un abandon immédiat pour préserver votre tapis. Le fold est donc l'action optimale pour éviter de perdre inutilement des jetons dans un spot où votre main ne peut pas réaliser son équité face à cette agression."
+            },
+ {
+                format: "Cash Game",
+                depth: 100,
+                pos: "BTN(v) vs BB(h)",
+                board: ['7♥', '7♠', '3♦'],
+                hero: ['K♥', 'J♠'],
+                opponentInfo: "Vilain open (35%) 4bb, hero call en BB(39%) . Vilain cbet flop mi-pot.",
+                trueRange: { tp: 19, medium: 8, draws: 1, air: 72 },
+                optimalAction: "Fold",
+                feedback: "Sur ce board pairé 7♥ 7♠ 3♦, votre main K♥ J♠ n'a qu'une valeur de bluff-catcher pure face à une range de continuation adverse qui, bien que composée à 72% d'air, est parfaitement calibrée pour miser ce type de flop très sec. L'avantage de range appartient ici à l'ouvreur (BTN) qui possède toutes les surpaires (88-AA) et les meilleures combinaisons de 7x que vous n'avez pas en défense de Big Blind, ce qui rend votre call mathématiquement déficitaire. Le fold est l'action optimale car votre main ne possède aucune équité face à la partie de la range de Vilain qui a touché le 7 ou une meilleure paire. Payer ici vous place dans une situation où vous devrez abandonner sur la grande majorité des turns sans aucune possibilité d'amélioration, tout en gaspillant des jetons contre une range qui ne mise que pour vous faire coucher vos meilleures cartes hautes. En vous couchant, vous préservez votre tapis pour des spots où votre équité et votre jouabilité sont nettement supérieures."
+            },
+ {
+                format: "Cash Game",
+                depth: 100,
+                pos: "BTN(v) vs BB(h)",
+                board: ['7♥', '7♠', '3♦'],
+                hero: ['5♥', '4♥'],
+                opponentInfo: "Vilain open (35%) 4bb, hero call en BB(39%) . Vilain cbet flop mi-pot.",
+                trueRange: { tp: 19, medium: 7, draws: 1, air: 73 },
+                optimalAction: "Raise",
+                feedback: "Sur ce board pairé 7♥ 7♠ 3♦, votre tirage quinte ventrale avec 5♥ 4♥ est un excellent candidat pour une relance (raise) en semi-bluff. Face à une range adverse très large au bouton (35%) qui contient énormément d'air (73%), votre relance exerce une pression maximale tout en bénéficiant de vos blockers (le 7 bloque des brelans ou des mains faites de Vilain) et de votre équité de tirage."
+            },
+ {
+                format: "Cash Game",
+                depth: 100,
+                pos: "BTN(v) vs BB(h)",
+                board: ['7♥', '7♠', '3♦'],
+                hero: ['A♥', '8♦'],
+                opponentInfo: "Vilain open (35%) 4bb, hero call en BB(39%) . Vilain cbet flop mi-pot.",
+                trueRange: { tp: 18, medium: 8, draws: 1, air: 73 },
+                optimalAction: "Call",
+                feedback: "Sur ce flop pairé 7♥ 7♠ 3♦, payer avec votre As-Huit est une décision acceptable pour rester dans le coup et réaliser votre équité face à la large range de c-bet de Vilain. Bien que le bouton dispose d'un avantage de range sur ce board, il mise ici une fréquence très élevée de mains faibles, ce qui rend votre As-Huit capable de capter ses nombreux bluffs et de garder une main avec une bonne valeur à l'abattage. En callant, vous évitez de vous faire sortir du pot par une simple mise de continuation et vous gardez le contrôle sur un coup qui peut rapidement devenir rentable si vous touchez une de vos overcartes. C'est une défense standard contre un profil agressif qui ne lâchera pas ses bluffs face à une relance, mais qui pourrait ralentir son agression sur des cartes turn qui ne favorisent pas sa range."
+            }
+                                
+        ];
+
+        let scenarios = [];
+        let currentHandIndex = 0;
+        const maxHands = 10;
+        let score = 0;
+        let highScore = localStorage.getItem('entonnoir_highscore') || 0;
+        
+        let currentStreak = 0;
+        let selectedFormat = 'All'; 
+        
+        let timeLeft = 20;
+        let timerInterval;
+        let isValidationLocked = false;
+        const TIME_LIMIT = 60;
+        const FAST_BONUS_LIMIT = 30;
+
+        const domScore = document.getElementById('score-display');
+        const domCounter = document.getElementById('scenario-counter');
+        const timerBar = document.getElementById('timer-bar');
+        const timerText = document.getElementById('timer-text');
+        
+        const domBoard = document.getElementById('board-cards');
+        const domHero = document.getElementById('hero-cards');
+        const domOpponent = document.getElementById('opponent-action');
+        const domContextBadges = document.getElementById('context-badges');
+        
+        const sliderTp = document.getElementById('slider-tp');
+        const sliderMedium = document.getElementById('slider-medium');
+        const sliderDraws = document.getElementById('slider-draws');
+        
+        const valTp = document.getElementById('val-tp');
+        const valMedium = document.getElementById('val-medium');
+        const valDraws = document.getElementById('val-draws');
+        const airBadge = document.getElementById('air-badge');
+        
+        const actionBtns = document.querySelectorAll('.action-btn');
+        const fbSection = document.getElementById('feedback-section');
+
+        function shuffle(array) {
+            let currentIndex = array.length, randomIndex;
+            while (currentIndex != 0) {
+                randomIndex = Math.floor(Math.random() * currentIndex);
+                currentIndex--;
+                [array[currentIndex], array[randomIndex]] = [array[randomIndex], array[currentIndex]];
+            }
+            return array;
+        }
+
+        function selectFormat(format) {
+            selectedFormat = format;
+            document.querySelectorAll('.fmt-btn').forEach(btn => {
+                btn.className = 'fmt-btn bg-slate-800 text-slate-400 text-xs font-black py-2.5 rounded-xl transition-all hover:bg-slate-700 border border-transparent';
+            });
+            
+            let activeBtnId = 'fmt-all';
+            if (format === 'MTT') activeBtnId = 'fmt-mtt';
+            if (format === 'Expresso') activeBtnId = 'fmt-exp';
+            if (format === 'Cash') activeBtnId = 'fmt-cg';
+            
+            document.getElementById(activeBtnId).className = `fmt-btn ring-2 ring-blue-500 bg-blue-600/20 text-blue-400 text-xs font-black py-2.5 rounded-xl transition-all border border-blue-500/50 shadow-[0_0_10px_rgba(59,130,246,0.3)]`;
+        }
+
+        function startGameFromIntro() {
+            initAudio(); 
+            document.getElementById('start-screen').classList.add('hidden');
+            startGame();
+        }
+
+        function startGame() {
+            score = 0;
+            currentHandIndex = 0;
+            currentStreak = 0;
+            updateStreakUI();
+            domScore.textContent = score;
+            document.getElementById('final-highscore').textContent = highScore;
+            document.getElementById('game-over-modal').classList.add('hidden');
+            
+            let filteredData = scenariosData;
+            if (selectedFormat !== 'All') {
+                filteredData = scenariosData.filter(sc => sc.format.toLowerCase().includes(selectedFormat.toLowerCase()));
+            }
+            if (filteredData.length === 0) filteredData = scenariosData;
+
+            let pool = [...filteredData];
+            while (pool.length < maxHands) pool = [...pool, ...filteredData];
+            
+            scenarios = shuffle(pool).slice(0, maxHands);
+            
+            initHand();
+        }
+
+        function getFormatStyles(format) {
+            format = format.toLowerCase();
+            if(format.includes('expresso') || format.includes('nitro')) return 'bg-orange-900/80 text-orange-400 border-orange-500/50';
+            if(format.includes('cash')) return 'bg-emerald-900/80 text-emerald-400 border-emerald-500/50';
+            return 'bg-blue-900/80 text-blue-400 border-blue-500/50'; 
+        }
+
+        function initHand() {
+            if (currentHandIndex >= maxHands) {
+                endGame(); return;
+            }
+
+            const sc = scenarios[currentHandIndex];
+            isValidationLocked = false;
+            
+            domCounter.textContent = `${currentHandIndex + 1}/${maxHands}`;
+            domOpponent.textContent = sc.opponentInfo;
+            
+            let fStyle = getFormatStyles(sc.format);
+            domContextBadges.innerHTML = `
+                <span class="px-2 py-0.5 rounded text-[10px] font-black uppercase tracking-widest border ${fStyle}">${sc.format}</span>
+                <span class="px-2 py-0.5 rounded text-[10px] font-black tracking-widest bg-slate-700 text-slate-300 border border-slate-500">${sc.depth} BB</span>
+                <span class="px-2 py-0.5 rounded text-[10px] font-black uppercase tracking-widest bg-slate-800 text-slate-400 border border-slate-600">${sc.pos}</span>
+            `;
+            
+            domBoard.innerHTML = ''; sc.board.forEach(card => domBoard.appendChild(createCardHTML(card)));
+            domHero.innerHTML = ''; sc.hero.forEach(card => domHero.appendChild(createCardHTML(card)));
+
+            sliderTp.value = 0; sliderMedium.value = 0; sliderDraws.value = 0;
+            sliderTp.disabled = false; sliderMedium.disabled = false; sliderDraws.disabled = false;
+            
+            actionBtns.forEach(btn => {
+                btn.classList.remove('opacity-30', 'cursor-not-allowed', 'ring-4', 'ring-white');
+                btn.disabled = false;
+            });
+            updateSlidersUI(); 
+
+            fbSection.classList.add('hidden');
+
+            clearInterval(timerInterval);
+            timeLeft = TIME_LIMIT;
+            updateTimerUI();
+            timerInterval = setInterval(timerTick, 1000);
+        }
+
+        function timerTick() {
+            timeLeft--;
+            updateTimerUI();
+            if (timeLeft <= 0) {
+                clearInterval(timerInterval);
+                handleTimeout();
+            }
+        }
+
+        function updateTimerUI() {
+            timerText.textContent = `${timeLeft}s`;
+            const pct = (timeLeft / TIME_LIMIT) * 100;
+            timerBar.style.width = `${pct}%`;
+            
+            if (timeLeft > FAST_BONUS_LIMIT) {
+                timerBar.className = 'h-full bg-emerald-400 shadow-[0_0_10px_rgba(52,211,153,0.5)]';
+                timerText.className = 'text-[10px] font-black text-emerald-400';
+            } else if (timeLeft > 5) {
+                timerBar.className = 'h-full bg-amber-400 shadow-[0_0_10px_rgba(251,191,36,0.5)]';
+                timerText.className = 'text-[10px] font-black text-amber-400';
+            } else {
+                timerBar.className = 'h-full bg-red-500 shadow-[0_0_10px_rgba(239,68,68,0.8)] transition-all';
+                timerText.className = 'text-[10px] font-black text-red-500 animate-pulse';
+            }
+        }
+
+        function createCardHTML(cardString) {
+            const rank = cardString.slice(0, -1);
+            const suit = cardString.slice(-1);
+            let suitClass = '';
+            if (suit === '♠') suitClass = 'suit-spades';
+            if (suit === '♣') suitClass = 'suit-clubs';
+            if (suit === '♥') suitClass = 'suit-hearts';
+            if (suit === '♦') suitClass = 'suit-diams';
+
+            const div = document.createElement('div');
+            div.className = `playing-card ${suitClass}`;
+            div.innerHTML = `<span class="absolute top-1 left-1.5 text-xs leading-none">${rank}</span>
+                             <span class="text-2xl">${suit}</span>
+                             <span class="absolute bottom-1 right-1.5 text-xs leading-none transform rotate-180">${rank}</span>`;
+            return div;
+        }
+
+        function updateSlidersUI() {
+            const tp = parseInt(sliderTp.value) || 0;
+            const med = parseInt(sliderMedium.value) || 0;
+            const draws = parseInt(sliderDraws.value) || 0;
+
+            const air = 100 - (tp + med + draws);
+
+            valTp.textContent = tp + '%';
+            valMedium.textContent = med + '%';
+            valDraws.textContent = draws + '%';
+
+            // Mise à jour de l'Air
+            airBadge.innerHTML = `Air (Poubelles) : ${air}%`;
+
+            // Remplissage des barres de sliders
+            sliderTp.style.background = `linear-gradient(to right, #10b981 ${tp}%, #334155 ${tp}%)`;
+            sliderMedium.style.background = `linear-gradient(to right, #0ea5e9 ${med}%, #334155 ${med}%)`;
+            sliderDraws.style.background = `linear-gradient(to right, #f59e0b ${draws}%, #334155 ${draws}%)`;
+        }
+
+        function handleSliderInput(changedSlider) {
+            let tp = parseInt(sliderTp.value) || 0;
+            let med = parseInt(sliderMedium.value) || 0;
+            let draws = parseInt(sliderDraws.value) || 0;
+
+            let sum = tp + med + draws;
+
+            // Protection anti-dépassement des 100% au global
+            if (sum > 100) {
+                const excess = sum - 100;
+                changedSlider.value = parseInt(changedSlider.value) - excess;
+            }
+
+            updateSlidersUI();
+        }
+
+        // Ajout des Events
+        sliderTp.addEventListener('input', () => handleSliderInput(sliderTp));
+        sliderMedium.addEventListener('input', () => handleSliderInput(sliderMedium));
+        sliderDraws.addEventListener('input', () => handleSliderInput(sliderDraws));
+
+
+        function updateStreakUI() {
+            const badge = document.getElementById('streak-badge');
+            const val = document.getElementById('streak-value');
+            if (currentStreak > 1) {
+                badge.classList.remove('hidden');
+                val.textContent = Math.min(10, currentStreak);
+                badge.classList.remove('animate-bounce');
+                void badge.offsetWidth; 
+                badge.classList.add('animate-bounce');
+            } else {
+                badge.classList.add('hidden');
+            }
+        }
+
+        function handleTimeout() {
+            isValidationLocked = true;
+            disableInputs();
+            playSound('timeout');
+            currentStreak = 0; 
+            updateStreakUI();
+            const sc = scenarios[currentHandIndex];
+            showFeedback("Timeout", { tp: 0, medium: 0, draws: 0, air: 0 }, sc, 0, false, false, true);
+        }
+
+        function submitAction(selectedAction) {
+            if (isValidationLocked) return;
+            
+            const tp = parseInt(sliderTp.value);
+            const med = parseInt(sliderMedium.value);
+            const draws = parseInt(sliderDraws.value);
+            const air = 100 - (tp + med + draws); // Calcul automatique
+
+            clearInterval(timerInterval);
+            isValidationLocked = true;
+            disableInputs(selectedAction);
+
+            const sc = scenarios[currentHandIndex];
+            const actionCorrect = (selectedAction === sc.optimalAction);
+            
+            const margin = 10;
+            const tpOk = Math.abs(tp - sc.trueRange.tp) <= margin;
+            const medOk = Math.abs(med - sc.trueRange.medium) <= margin;
+            const drawsOk = Math.abs(draws - sc.trueRange.draws) <= margin;
+            const airOk = Math.abs(air - sc.trueRange.air) <= margin;
+            
+            const rangeCorrect = (tpOk && medOk && drawsOk && airOk);
+
+            let basePoints = 0;
+            const isFast = timeLeft > FAST_BONUS_LIMIT;
+
+            if (actionCorrect && rangeCorrect) basePoints = 100;
+            else if (actionCorrect && !rangeCorrect) basePoints = 50;
+            else if (!actionCorrect && rangeCorrect) basePoints = 25;
+            else basePoints = 0;
+
+            if (basePoints === 100) {
+                currentStreak++; 
+            } else {
+                currentStreak = 0; 
+            }
+            updateStreakUI();
+
+            let streakMultiplier = Math.max(1, Math.min(10, currentStreak));
+            let speedMultiplier = (isFast && basePoints > 0) ? 2 : 1;
+            
+            let points = basePoints * streakMultiplier * speedMultiplier;
+
+            score += points;
+            
+            domScore.parentElement.classList.add('badge-pulse');
+            setTimeout(() => domScore.parentElement.classList.remove('badge-pulse'), 1000);
+            
+            let start = parseInt(domScore.textContent);
+            let duration = 500;
+            let startTime = null;
+            function animateScore(timestamp) {
+                if (!startTime) startTime = timestamp;
+                let progress = timestamp - startTime;
+                let current = Math.min(Math.floor(start + (points * (progress / duration))), score);
+                domScore.textContent = current;
+                if (progress < duration) window.requestAnimationFrame(animateScore);
+                else domScore.textContent = score;
+            }
+            window.requestAnimationFrame(animateScore);
+
+            if (actionCorrect) playSound('success');
+            else playSound('error');
+
+            showFeedback(selectedAction, { tp, medium: med, draws, air }, sc, points, actionCorrect, rangeCorrect, false);
+        }
+
+        function disableInputs(selectedAction = null) {
+            sliderTp.disabled = true; sliderMedium.disabled = true; sliderDraws.disabled = true;
+            actionBtns.forEach(btn => {
+                btn.disabled = true;
+                btn.classList.add('opacity-30', 'cursor-not-allowed', 'border-b-0', 'translate-y-1');
+                if(selectedAction && btn.textContent.trim() === selectedAction.toUpperCase()) {
+                    btn.classList.remove('opacity-30');
+                    btn.classList.add('ring-4', 'ring-white', 'opacity-100');
+                }
+            });
+        }
+
+        function formatRangeStatus(userVal, trueVal) {
+            if (userVal === 0 && trueVal !== 0 && isValidationLocked && document.getElementById('timer-text').textContent==='0s') return `<span class="text-slate-500 font-bold">Vous: 0%</span>`;
+            const diff = Math.abs(userVal - trueVal);
+            if (diff <= 10) return `<span class="text-emerald-400 font-black">Vous: ${userVal}% <i class="fa-solid fa-check ml-1"></i></span>`;
+            return `<span class="text-red-400 font-black">Vous: ${userVal}% <i class="fa-solid fa-xmark ml-1"></i></span>`;
+        }
+
+        function showFeedback(userAction, userRange, sc, points, actionCorrect, rangeCorrect, isTimeout) {
+            
+            document.getElementById('true-tp').textContent = sc.trueRange.tp;
+            document.getElementById('feedback-tp-status').innerHTML = formatRangeStatus(userRange.tp, sc.trueRange.tp);
+            setTimeout(()=> document.getElementById('bar-true-tp').style.width = sc.trueRange.tp + '%', 100);
+
+            document.getElementById('true-medium').textContent = sc.trueRange.medium;
+            document.getElementById('feedback-medium-status').innerHTML = formatRangeStatus(userRange.medium, sc.trueRange.medium);
+            setTimeout(()=> document.getElementById('bar-true-medium').style.width = sc.trueRange.medium + '%', 100);
+
+            document.getElementById('true-draws').textContent = sc.trueRange.draws;
+            document.getElementById('feedback-draws-status').innerHTML = formatRangeStatus(userRange.draws, sc.trueRange.draws);
+            setTimeout(()=> document.getElementById('bar-true-draws').style.width = sc.trueRange.draws + '%', 100);
+
+            document.getElementById('true-air').textContent = sc.trueRange.air;
+            document.getElementById('feedback-air-status').innerHTML = formatRangeStatus(userRange.air, sc.trueRange.air);
+            setTimeout(()=> document.getElementById('bar-true-air').style.width = sc.trueRange.air + '%', 100);
+
+            const actionText = document.getElementById('optimal-action-text');
+            const ptsText = document.getElementById('points-earned');
+
+            if (isTimeout) {
+                fbSection.className = "glass-panel p-5 rounded-2xl border-l-4 border-slate-500 mb-4 animate-fade-in shadow-xl";
+                actionText.innerHTML = `<span class="text-slate-400"><i class="fa-solid fa-clock mr-2"></i>Temps écoulé (GTO: ${sc.optimalAction})</span>`;
+                ptsText.innerHTML = `<span class="text-slate-500 font-black">+0 pts</span>`;
+            } else {
+                fbSection.className = `glass-panel p-5 rounded-2xl border-l-4 ${actionCorrect ? 'border-emerald-500' : 'border-red-500'} mb-4 animate-fade-in shadow-xl`;
+                
+                if (actionCorrect) {
+                    actionText.innerHTML = `<span class="text-emerald-400"><i class="fa-solid fa-check-circle mr-2"></i>Excellent (${sc.optimalAction})</span>`;
+                } else {
+                    actionText.innerHTML = `<span class="text-red-400"><i class="fa-solid fa-times-circle mr-2"></i>Erreur (GTO: ${sc.optimalAction})</span>`;
+                }
+
+                if (points > 0) {
+                    let comboHTML = '';
+                    if (currentStreak > 1 || (timeLeft > FAST_BONUS_LIMIT)) {
+                        comboHTML = `<div class="flex gap-1.5 justify-end mt-1.5 text-[9px] sm:text-[10px]">`;
+                        if (currentStreak > 1) comboHTML += `<span class="bg-orange-500/20 text-orange-400 border border-orange-500/50 px-1.5 py-0.5 rounded font-black uppercase tracking-wider shadow-[0_0_5px_rgba(249,115,22,0.3)]">🔥 Streak x${Math.min(10, currentStreak)}</span>`;
+                        if (timeLeft > FAST_BONUS_LIMIT) comboHTML += `<span class="bg-yellow-400/20 text-yellow-400 border border-yellow-400/50 px-1.5 py-0.5 rounded font-black uppercase tracking-wider shadow-[0_0_5px_rgba(250,204,21,0.3)]">⚡ Speed x2</span>`;
+                        comboHTML += `</div>`;
+                    }
+                    ptsText.innerHTML = `<div class="text-right flex flex-col items-end"><span class="text-emerald-400 font-black drop-shadow-[0_0_8px_rgba(52,211,153,0.4)]">+${points}</span>${comboHTML}</div>`;
+                } else {
+                    ptsText.innerHTML = `<span class="text-red-400 font-black drop-shadow-[0_0_8px_rgba(239,68,68,0.4)]">+0</span>`;
+                }
+            }
+
+            document.getElementById('feedback-comment').textContent = sc.feedback;
+            fbSection.classList.remove('hidden');
+            
+            setTimeout(() => {
+                window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' });
+            }, 100);
+        }
+
+        function nextScenario() {
+            currentHandIndex++;
+            initHand();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function endGame() {
+            if (score > highScore) {
+                highScore = score;
+                localStorage.setItem('entonnoir_highscore', highScore);
+            }
+            
+            document.getElementById('final-score').textContent = score;
+            document.getElementById('final-highscore').textContent = highScore;
+            document.getElementById('game-over-modal').classList.remove('hidden');
+            document.getElementById('game-over-modal').classList.add('flex');
+        }
+
+        function restartGame() {
+            startGame();
+        }
+
+    </script>
+</body>
+</html>
